@@ -1,0 +1,39 @@
+@import url("https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap");
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+  body {
+    @apply bg-surface text-ink antialiased;
+    font-feature-settings: "cv11";
+  }
+}
+
+@layer components {
+  .input-base {
+    @apply w-full h-12 rounded-xl border border-line bg-white px-4 text-[15px] text-ink
+           shadow-soft outline-none transition
+           placeholder:text-slate-400
+           focus:border-brand-500 focus:ring-4 focus:ring-brand-500/15;
+  }
+  .btn-primary {
+    @apply inline-flex h-12 items-center justify-center gap-2 rounded-xl
+           bg-gradient-to-b from-brand-500 to-brand-600 px-6 text-[15px] font-bold
+           text-white shadow-[0_14px_26px_-12px_rgba(37,99,235,.65)]
+           transition hover:brightness-105 active:translate-y-px
+           disabled:opacity-60 disabled:pointer-events-none;
+  }
+  .btn-soft {
+    @apply inline-flex h-12 items-center justify-center gap-2 rounded-xl
+           border border-brand-100 bg-brand-50 px-6 text-[15px] font-bold text-brand-600
+           transition hover:bg-brand-100 active:translate-y-px;
+  }
+  .card {
+    @apply rounded-xl2 border border-line bg-white shadow-card;
+  }
+}

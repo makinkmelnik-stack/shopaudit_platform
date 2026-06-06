@@ -1,0 +1,24 @@
+# Local infrastructure for ShopAudit platform.
+# Postgres on 5433 to avoid clashing with the Python bot's 5432.
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: shopaudit_web_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: shopaudit
+      POSTGRES_USER: shopaudit
+      POSTGRES_PASSWORD: shopaudit_dev
+    ports:
+      - "5433:5432"
+    volumes:
+      - shopaudit_web_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U shopaudit"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  shopaudit_web_pgdata:

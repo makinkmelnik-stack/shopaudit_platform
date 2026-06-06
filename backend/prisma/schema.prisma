@@ -1,0 +1,189 @@
+// ShopAudit platform — Prisma schema
+// Domain mirrors the Telegram bot: users own stores, stores get audited,
+// audits produce issues. Plus web-only entities: QuickAudit (landing page,
+// no auth) and TelegramDelivery (report-to-Telegram log).
+
+generator client {
+  provider      = "prisma-client-js"
+  // "native" for local dev; musl target for the Alpine Docker image.
+  binaryTargets = ["native", "linux-musl-openssl-3.0.x"]
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ── Enums ─────────────────────────────────────────────────────────────────────
+
+enum Role {
+  FREE
+  PRO
+  AGENCY
+  ADMIN
+}
+
+enum AuditStatus {
+  PENDING
+  RUNNING
+  COMPLETED
+  FAILED
+}
+
+enum AuditMode {
+  SITEMAP
+  SPIDER
+  SINGLE_PAGE
+}
+
+enum Severity {
+  CRITICAL
+  WARNING
+  INFO
+}
+
+enum IssueStatus {
+  OPEN
+  FIXED
+  IGNORED
+}
+
+enum DeliveryStatus {
+  PENDING
+  SENT
+  FAILED
+}
+
+// ── Models ──────────────────────────────────────────────────────────────────--
+
+model User {
+  id               String   @id @default(cuid())
+  email            String   @unique
+  passwordHash     String
+  name             String?
+  role             Role     @default(FREE)
+  isActive         Boolean  @default(true)
+
+  // Telegram link for report delivery
+  telegramUsername String?
+  telegramChatId   String?
+
+  stores           Store[]
+  audits           Audit[]
+
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  @@index([role])
+  @@map("users")
+}
+
+model Store {
+  id            String   @id @default(cuid())
+  userId        String
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  name          String
+  url           String
+  sitemapUrl    String?
+  productsCount Int      @default(0)
+  isActive      Boolean  @default(true)
+
+  audits        Audit[]
+
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([userId])
+  @@map("stores")
+}
+
+model Audit {
+  id                  String      @id @default(cuid())
+  storeId             String
+  store               Store       @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  userId              String
+  user                User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  status              AuditStatus @default(PENDING)
+  mode                AuditMode   @default(SITEMAP)
+
+  // Quick score 0..100 and a human grade
+  score               Int?
+  grade               String?     // "Відмінно" | "Добре" | "Задовільно" | "Погано"
+
+  pagesTotal          Int         @default(0)
+  pagesWithIssues     Int         @default(0)
+  issuesCount         Int         @default(0)
+  criticalCount       Int         @default(0)
+  warningCount        Int         @default(0)
+  infoCount           Int         @default(0)
+
+  errorMessage        String?
+  startedAt           DateTime?
+  finishedAt          DateTime?
+
+  issues              Issue[]
+  deliveries          TelegramDelivery[]
+
+  createdAt           DateTime    @default(now())
+  updatedAt           DateTime    @updatedAt
+
+  @@index([storeId, createdAt])
+  @@index([userId, createdAt])
+  @@index([status])
+  @@map("audits")
+}
+
+model Issue {
+  id        String      @id @default(cuid())
+  auditId   String
+  audit     Audit       @relation(fields: [auditId], references: [id], onDelete: Cascade)
+
+  pageUrl   String
+  type      String      // missing_meta, broken_link, no_alt, title_length, ...
+  severity  Severity
+  message   String
+  status    IssueStatus @default(OPEN)
+
+  createdAt DateTime    @default(now())
+
+  @@index([auditId, type])
+  @@index([auditId, severity])
+  @@index([auditId, status]) // CSV export + status filter on report pages
+  @@map("issues")
+}
+
+// Landing-page instant check — no auth required, not tied to a store.
+model QuickAudit {
+  id            String   @id @default(cuid())
+  url           String
+  score         Int
+  grade         String
+  criticalCount Int      @default(0)
+  warningCount  Int      @default(0)
+  infoCount     Int      @default(0)
+  summary       Json     // compact list of findings for the landing UI
+  createdAt     DateTime @default(now())
+
+  @@index([createdAt])
+  @@map("quick_audits")
+}
+
+// Log of "send report to Telegram" requests.
+model TelegramDelivery {
+  id        String         @id @default(cuid())
+  auditId   String
+  audit     Audit          @relation(fields: [auditId], references: [id], onDelete: Cascade)
+
+  // Either @username or +phone the client entered
+  contact   String
+  status    DeliveryStatus @default(PENDING)
+  error     String?
+  sentAt    DateTime?
+
+  createdAt DateTime       @default(now())
+
+  @@index([auditId])
+  @@map("telegram_deliveries")
+}
