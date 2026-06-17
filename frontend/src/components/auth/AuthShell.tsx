@@ -1,4 +1,5 @@
 import Link from "next/link";
+import "../../app/landing.css";
 
 /** Shared visual wrapper for the login & register pages. */
 export function AuthShell({
@@ -11,23 +12,31 @@ export function AuthShell({
   children: React.ReactNode;
 }) {
   return (
-    <div className="flex min-h-screen items-center justify-center px-5 py-12">
-      <div className="w-full max-w-md">
-        <Link href="/" className="mb-8 flex items-center justify-center gap-2.5">
-          <span className="grid h-9 w-9 place-items-center rounded-[10px] bg-gradient-to-br from-brand-500 to-brand-700">
-            <svg viewBox="0 0 24 24" fill="none" className="h-5 w-5 text-white">
-              <path d="M12 2 4 5v6c0 5 3.4 8.6 8 10 4.6-1.4 8-5 8-10V5l-8-3Z" fill="currentColor" opacity=".25" />
-              <path d="M8.4 12.2 11 14.8l4.6-5.2" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-          </span>
-          <b className="text-lg font-extrabold">ShopAudit</b>
-        </Link>
-        <div className="card p-7">
-          <h1 className="text-2xl font-extrabold">{title}</h1>
-          <p className="mb-6 mt-1 text-sm text-muted">{subtitle}</p>
-          {children}
-        </div>
+    <div className="lp flex min-h-screen flex-col items-center justify-center bg-[#0A0A08] px-5 py-12">
+      {/* Logo */}
+      <Link
+        href="/"
+        className="lp-hf mb-8 flex items-center gap-2 no-underline text-xl font-extrabold tracking-tight text-[#F2F2ED]"
+        aria-label="SellFix — на головну"
+      >
+        <span className="lp-badge-dot" />
+        SellFix
+      </Link>
+
+      {/* Card */}
+      <div className="w-full max-w-md rounded-xl border border-white/10 bg-[#161614] px-8 py-9">
+        <h1 className="lp-hf mb-1 text-2xl font-extrabold tracking-tight text-[#F2F2ED]">
+          {title}
+        </h1>
+        <p className="mb-6 text-sm leading-relaxed text-[#858580]">
+          {subtitle}
+        </p>
+        {children}
       </div>
+
+      <p className="mt-6 text-xs text-[#464640]">
+        © {new Date().getFullYear()} SellFix
+      </p>
     </div>
   );
 }

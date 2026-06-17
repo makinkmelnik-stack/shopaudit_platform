@@ -51,7 +51,7 @@ export function DomainTicker() {
   return (
     <div className="mt-7 flex h-9 items-center justify-center text-xl font-bold tracking-tight text-brand-600 sm:text-2xl">
       <span>{text}</span>
-      <span className="ml-0.5 inline-block h-[0.95em] w-0.5 animate-blink rounded bg-slate-400" />
+      <span className="ml-0.5 inline-block h-[0.95em] w-0.5 animate-blink rounded bg-brand-500" />
     </div>
   );
 }

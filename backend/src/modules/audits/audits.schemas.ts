@@ -28,5 +28,10 @@ export const updateIssueSchema = z.object({
   status: z.enum(["OPEN", "FIXED", "IGNORED"]),
 });
 
+export const pageSpeedSchema = z.object({
+  url: z.string().url("Введіть коректну адресу сайту"),
+  strategy: z.enum(["mobile", "desktop"]).default("mobile"),
+});
+
 export type AuditListQuery = z.infer<typeof auditListQuery>;
 export type IssueListQuery = z.infer<typeof issueListQuery>;

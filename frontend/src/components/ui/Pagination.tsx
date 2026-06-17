@@ -60,8 +60,8 @@ function PageBtn({
       className={cn(
         "min-w-9 h-9 rounded-lg px-2 text-sm font-semibold transition",
         active
-          ? "bg-brand-600 text-white"
-          : "border border-line bg-white text-ink hover:bg-slate-50",
+          ? "bg-brand-500 text-on-lime"
+          : "border border-line bg-card text-ink hover:bg-surface",
         disabled && "opacity-40 pointer-events-none"
       )}
     >

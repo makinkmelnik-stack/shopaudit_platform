@@ -30,6 +30,36 @@ export const auditsController = {
     res.json(result);
   },
 
+  async changes(req: Request, res: Response) {
+    const result = await auditsService.changes(req.user!.sub, req.params.id);
+    res.json(result);
+  },
+
+  async summary(req: Request, res: Response) {
+    const result = await auditsService.summary(req.user!.sub, req.params.id);
+    res.json(result);
+  },
+
+  async pdf(req: Request, res: Response) {
+    const { doc, filename } = await auditsService.pdfDocument(req.user!.sub, req.params.id);
+    res.setHeader("Content-Type", "application/pdf");
+    res.setHeader(
+      "Content-Disposition",
+      `attachment; filename*=UTF-8''${encodeURIComponent(filename)}`
+    );
+    doc.pipe(res);
+    doc.end();
+  },
+
+  async pageSpeed(req: Request, res: Response) {
+    const result = await auditsService.pageSpeed(
+      req.user!.sub,
+      req.body.url,
+      req.body.strategy
+    );
+    res.json({ result });
+  },
+
   async updateIssue(req: Request, res: Response) {
     const issue = await auditsService.setIssueStatus(
       req.user!.sub,

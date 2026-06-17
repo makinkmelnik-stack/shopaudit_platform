@@ -3,6 +3,19 @@ import { prisma } from "../../lib/prisma";
 import { env } from "../../config/env";
 import { AppError } from "../../utils/AppError";
 import { logger } from "../../lib/logger";
+import { roleToPlan } from "../../config/plans";
+
+/** Agency brand name for the report header (Premium white-label), or default. */
+async function resolveBrandName(userId: string): Promise<string> {
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { role: true, branding: { select: { brandName: true } } },
+  });
+  if (user?.branding && roleToPlan(user.role).features.whiteLabel) {
+    return user.branding.brandName;
+  }
+  return "ShopAudit";
+}
 
 /**
  * Telegram delivery.
@@ -16,17 +29,20 @@ import { logger } from "../../lib/logger";
  * This mirrors how the production Python bot links accounts.
  */
 
-function buildReportMessage(audit: {
-  id: string;
-  score: number | null;
-  grade: string | null;
-  criticalCount: number;
-  warningCount: number;
-  infoCount: number;
-  store: { name: string; url: string };
-}): string {
+function buildReportMessage(
+  audit: {
+    id: string;
+    score: number | null;
+    grade: string | null;
+    criticalCount: number;
+    warningCount: number;
+    infoCount: number;
+    store: { name: string; url: string };
+  },
+  brandName = "ShopAudit"
+): string {
   return [
-    `🛡 <b>Звіт аудиту: ${audit.store.name}</b>`,
+    `🛡 <b>${brandName} · Звіт аудиту: ${audit.store.name}</b>`,
     `🌐 ${audit.store.url}`,
     "",
     `Оцінка: <b>${audit.score ?? "—"}/100</b> (${audit.grade ?? "—"})`,
@@ -79,7 +95,8 @@ export const telegramService = {
     }
 
     try {
-      await sendTelegramMessage(contact, buildReportMessage(audit));
+      const brandName = await resolveBrandName(userId);
+      await sendTelegramMessage(contact, buildReportMessage(audit, brandName));
       const updated = await prisma.telegramDelivery.update({
         where: { id: delivery.id },
         data: { status: "SENT", sentAt: new Date() },

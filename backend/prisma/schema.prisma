@@ -34,6 +34,14 @@ enum AuditMode {
   SITEMAP
   SPIDER
   SINGLE_PAGE
+  PLATFORM
+}
+
+// E-commerce platform a store runs on (Phase 4, Premium API ingest).
+enum StorePlatform {
+  NONE
+  SHOPIFY
+  WOOCOMMERCE
 }
 
 enum Severity {
@@ -54,6 +62,37 @@ enum DeliveryStatus {
   FAILED
 }
 
+// Phase 2 — store monitoring (uptime / SSL / domain / sitemap)
+enum MonitorType {
+  UPTIME
+  SSL
+  DOMAIN
+  SITEMAP
+}
+
+enum MonitorState {
+  OK
+  WARNING
+  DOWN
+  UNKNOWN
+}
+
+enum NotificationType {
+  SLACK
+  DISCORD
+}
+
+// Team roles inside a shared workspace (Phase 4, Premium)
+enum TeamRole {
+  EDITOR
+  VIEWER
+}
+
+enum TeamInviteStatus {
+  PENDING
+  ACTIVE
+}
+
 // ── Models ──────────────────────────────────────────────────────────────────--
 
 model User {
@@ -68,8 +107,15 @@ model User {
   telegramUsername String?
   telegramChatId   String?
 
-  stores           Store[]
-  audits           Audit[]
+  stores               Store[]
+  audits               Audit[]
+  monitors             Monitor[]
+  googleConnection     GoogleConnection?
+  notificationChannels NotificationChannel[]
+  apiKeys              ApiKey[]
+  branding             Branding?
+  teamOwned            TeamMember[] @relation("TeamOwner")
+  teamMemberships      TeamMember[] @relation("TeamMemberships")
 
   createdAt        DateTime @default(now())
   updatedAt        DateTime @updatedAt
@@ -89,7 +135,17 @@ model Store {
   productsCount Int      @default(0)
   isActive      Boolean  @default(true)
 
+  // Phase 3 — Google overlay: which GSC property / GA4 property this store maps to
+  gscSiteUrl    String?
+  ga4PropertyId String?
+
+  // Phase 4 — platform API ingest (Premium). Credentials stored AES-encrypted.
+  platform       StorePlatform @default(NONE)
+  platformKey    String? // Shopify Admin token / WooCommerce consumer key
+  platformSecret String? // WooCommerce consumer secret
+
   audits        Audit[]
+  monitors      Monitor[]
 
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
@@ -118,10 +174,19 @@ model Audit {
   criticalCount       Int         @default(0)
   warningCount        Int         @default(0)
   infoCount           Int         @default(0)
+  changesCount        Int         @default(0)
+
+  // Change-detection (Phase 3, Standard+): per-page fingerprints captured this
+  // run (`signals`) and the diff vs the previous audit (`changes`).
+  signals             Json?
+  changes             Json?
 
   errorMessage        String?
   startedAt           DateTime?
   finishedAt          DateTime?
+
+  // White-label share link (Phase 4, Premium): public read-only report.
+  shareToken          String?     @unique
 
   issues              Issue[]
   deliveries          TelegramDelivery[]
@@ -186,4 +251,145 @@ model TelegramDelivery {
 
   @@index([auditId])
   @@map("telegram_deliveries")
+}
+
+// One monitor = one check type for one store, run on a schedule (Phase 2).
+model Monitor {
+  id            String       @id @default(cuid())
+  storeId       String
+  store         Store        @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  userId        String
+  user          User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  type          MonitorType
+  enabled       Boolean      @default(true)
+  intervalMin   Int          @default(60) // how often the scheduler runs this check
+
+  // Last observed result (denormalised for fast list rendering).
+  lastState     MonitorState @default(UNKNOWN)
+  lastMessage   String?
+  lastCheckedAt DateTime?
+  nextRunAt     DateTime?    // when the scheduler should run it next
+
+  checks        MonitorCheck[]
+
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+
+  @@unique([storeId, type]) // one monitor per type per store
+  @@index([userId])
+  @@index([enabled, nextRunAt]) // scheduler "due" query
+  @@map("monitors")
+}
+
+// Google OAuth grant (GA4 + Search Console) — one per user (Phase 3, Standard+).
+model GoogleConnection {
+  id           String    @id @default(cuid())
+  userId       String    @unique
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  googleEmail  String?
+  accessToken  String?   // short-lived; refreshed on demand
+  refreshToken String    // long-lived — stored AES-256-GCM encrypted
+  scope        String?
+  expiresAt    DateTime?
+
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@map("google_connections")
+}
+
+// Slack / Discord incoming webhook for alerts + report delivery (Phase 3).
+model NotificationChannel {
+  id            String           @id @default(cuid())
+  userId        String
+  user          User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  type          NotificationType
+  webhookUrl    String           // stored AES-256-GCM encrypted
+  label         String?
+  enabled       Boolean          @default(true)
+  alertOnDown   Boolean          @default(true)  // monitor enters DOWN / recovers
+  notifyOnAudit Boolean          @default(false) // audit completion summary
+
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+
+  @@index([userId])
+  @@map("notification_channels")
+}
+
+// Team workspace membership (Phase 4, Premium): the Premium account (owner)
+// invites members by email; an active member can work inside the owner's
+// workspace via the X-Workspace header (VIEWER = read-only).
+model TeamMember {
+  id        String           @id @default(cuid())
+  ownerId   String
+  owner     User             @relation("TeamOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  memberId  String?
+  member    User?            @relation("TeamMemberships", fields: [memberId], references: [id], onDelete: Cascade)
+
+  email     String // invite target (normalised lowercase)
+  role      TeamRole         @default(VIEWER)
+  status    TeamInviteStatus @default(PENDING)
+
+  createdAt DateTime         @default(now())
+  updatedAt DateTime         @updatedAt
+
+  @@unique([ownerId, email])
+  @@index([memberId])
+  @@map("team_members")
+}
+
+// White-label brand profile (Phase 4, Premium): applied to shared public
+// reports and Telegram report headers.
+model Branding {
+  id        String   @id @default(cuid())
+  userId    String   @unique
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  brandName String
+  logoUrl   String?
+  color     String? // hex accent, e.g. "#2563eb"
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("branding")
+}
+
+// REST API key (Phase 4, Premium). Only the SHA-256 hash is stored; the full
+// key is shown to the user exactly once at creation time.
+model ApiKey {
+  id         String    @id @default(cuid())
+  userId     String
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  name       String
+  prefix     String    // display hint: "sa_live_AB12…"
+  keyHash    String    @unique
+  lastUsedAt DateTime?
+  revokedAt  DateTime?
+
+  createdAt  DateTime  @default(now())
+
+  @@index([userId])
+  @@map("api_keys")
+}
+
+// Historical result of a single monitor run.
+model MonitorCheck {
+  id        String       @id @default(cuid())
+  monitorId String
+  monitor   Monitor      @relation(fields: [monitorId], references: [id], onDelete: Cascade)
+
+  state     MonitorState
+  message   String
+  meta      Json?        // latency, expiry date, url count, …
+
+  createdAt DateTime     @default(now())
+
+  @@index([monitorId, createdAt])
+  @@map("monitor_checks")
 }

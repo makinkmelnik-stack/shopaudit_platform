@@ -7,15 +7,7 @@
 import axios, { type AxiosInstance } from "axios";
 import * as cheerio from "cheerio";
 import { env } from "../config/env";
-
-const BROWSER_HEADERS = {
-  "User-Agent":
-    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 " +
-    "(KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
-  Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-  // Deliberately omit Brotli — axios can't decode it without extra deps.
-  "Accept-Encoding": "gzip, deflate",
-};
+import { BROWSER_HEADERS } from "../lib/http";
 
 function makeClient(): AxiosInstance {
   return axios.create({
@@ -32,17 +24,38 @@ export interface FetchedPage {
   status: number;
   html: string;
   responseMs: number;
+  /** Lower-cased response headers. */
+  headers: Record<string, string>;
+  /** How many redirects axios followed before the final response. */
+  redirectCount: number;
+}
+
+/** Normalise axios headers into a plain lower-cased string map. */
+function normalizeHeaders(raw: unknown): Record<string, string> {
+  const out: Record<string, string> = {};
+  if (raw && typeof raw === "object") {
+    for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+      if (v != null) out[k.toLowerCase()] = Array.isArray(v) ? v.join(", ") : String(v);
+    }
+  }
+  return out;
 }
 
 export async function fetchPage(url: string): Promise<FetchedPage> {
   const client = makeClient();
   const started = Date.now();
   const resp = await client.get(url);
+  // axios uses `follow-redirects`, which tracks the count on the request object.
+  const redirectCount =
+    (resp.request?._redirectable?._redirectCount as number | undefined) ??
+    (resp.request?.res?.responseUrl && resp.request.res.responseUrl !== url ? 1 : 0);
   return {
     url: resp.request?.res?.responseUrl ?? url,
     status: resp.status,
     html: typeof resp.data === "string" ? resp.data : "",
     responseMs: Date.now() - started,
+    headers: normalizeHeaders(resp.headers),
+    redirectCount,
   };
 }
 
@@ -115,6 +128,28 @@ export async function checkLinkStatuses(
         result.set(link, resp.status >= 400 ? (await client.get(link)).status : resp.status);
       } catch {
         result.set(link, 0); // network error — not counted as 4xx/5xx
+      }
+    })
+  );
+  return result;
+}
+
+/** HEAD a sample of URLs and return their byte sizes from `content-length`. */
+export async function headContentLengths(
+  urls: string[],
+  sample = 24
+): Promise<Map<string, number>> {
+  const client = makeClient();
+  const result = new Map<string, number>();
+  const subset = urls.slice(0, sample);
+  await Promise.all(
+    subset.map(async (u) => {
+      try {
+        const resp = await client.head(u);
+        const len = Number(resp.headers["content-length"]);
+        if (Number.isFinite(len) && len > 0) result.set(u, len);
+      } catch {
+        /* unreachable image — ignore */
       }
     })
   );

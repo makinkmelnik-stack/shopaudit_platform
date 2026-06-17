@@ -1,23 +1,27 @@
 import type { Config } from "tailwindcss";
 
-// Design tokens mirror the landing mockup (blue #2563eb, soft surfaces, Manrope).
+// SellFix design tokens — lime (#CBFF47) brand, dark surfaces.
+// Semantic surfaces are CSS-variable backed so the whole app flips with the
+// `.dark` class on <html> (see globals.css + ThemeProvider).
 const config: Config = {
   content: ["./src/**/*.{ts,tsx}"],
+  darkMode: "class",
   theme: {
     extend: {
       colors: {
         brand: {
-          DEFAULT: "#2563eb",
-          50: "#eff4ff",
-          100: "#dbe6fe",
-          500: "#3b82f6",
-          600: "#2563eb",
-          700: "#1d4ed8",
+          DEFAULT: "#CBFF47",
+          50: "rgb(var(--brand-50) / <alpha-value>)",
+          100: "rgb(var(--brand-100) / <alpha-value>)",
+          500: "#CBFF47",
+          600: "#A3CC38",
+          700: "#7DA62A",
         },
-        ink: "#0f172a",
-        muted: "#64748b",
-        line: "#e8edf4",
-        surface: "#f4f7fb",
+        ink: "rgb(var(--ink) / <alpha-value>)",
+        muted: "rgb(var(--muted) / <alpha-value>)",
+        line: "rgb(var(--line) / <alpha-value>)",
+        surface: "rgb(var(--bg) / <alpha-value>)",
+        card: "rgb(var(--card) / <alpha-value>)",
       },
       fontFamily: {
         sans: ["Manrope", "system-ui", "-apple-system", "sans-serif"],
@@ -26,8 +30,8 @@ const config: Config = {
         xl2: "20px",
       },
       boxShadow: {
-        card: "0 14px 40px -18px rgba(15,23,42,.16)",
-        cardlg: "0 30px 70px -28px rgba(37,99,235,.20)",
+        card: "0 14px 40px -18px rgba(15,23,42,.12)",
+        cardlg: "0 30px 70px -28px rgba(163,204,56,.20)",
         soft: "0 1px 2px rgba(15,23,42,.05)",
       },
       keyframes: {
@@ -36,10 +40,20 @@ const config: Config = {
           "100%": { opacity: "1", transform: "none" },
         },
         blink: { "0%,50%": { opacity: "1" }, "50.01%,100%": { opacity: "0" } },
+        resolveFlash: {
+          "0%": { backgroundColor: "rgba(16,185,129,0.14)" },
+          "100%": { backgroundColor: "transparent" },
+        },
+        modalIn: {
+          "0%": { opacity: "0", transform: "scale(0.95)" },
+          "100%": { opacity: "1", transform: "scale(1)" },
+        },
       },
       animation: {
-        fadeUp: "fadeUp .6s cubic-bezier(.2,.7,.3,1) forwards",
+        fadeUp: "fadeUp .6s cubic-bezier(.2,.7,.3,1) both",
         blink: "blink 1s steps(2,start) infinite",
+        "resolve-flash": "resolveFlash .5s ease-out forwards",
+        "modal-in": "modalIn 0.15s cubic-bezier(0.16,1,0.3,1)",
       },
     },
   },

@@ -5,6 +5,39 @@
  *  - returns parsed JSON
  */
 const TOKEN_KEY = "shopaudit_token";
+const WORKSPACE_KEY = "shopaudit_workspace";
+
+export interface Workspace {
+  ownerId: string;
+  ownerName: string;
+}
+
+/** Active team workspace (Phase 4) — null = own workspace. */
+export function getWorkspace(): Workspace | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = localStorage.getItem(WORKSPACE_KEY);
+    return raw ? (JSON.parse(raw) as Workspace) : null;
+  } catch {
+    return null;
+  }
+}
+export function setWorkspace(ws: Workspace) {
+  localStorage.setItem(WORKSPACE_KEY, JSON.stringify(ws));
+}
+export function clearWorkspace() {
+  localStorage.removeItem(WORKSPACE_KEY);
+}
+
+/** Auth + workspace headers for raw fetch calls (file downloads etc.). */
+export function authHeaders(): Record<string, string> {
+  const headers: Record<string, string> = {};
+  const token = getToken();
+  if (token) headers.Authorization = `Bearer ${token}`;
+  const ws = getWorkspace();
+  if (ws) headers["X-Workspace"] = ws.ownerId;
+  return headers;
+}
 
 export class ApiError extends Error {
   status: number;
@@ -57,6 +90,9 @@ export async function apiFetch<T>(
   if (auth) {
     const token = getToken();
     if (token) headers.Authorization = `Bearer ${token}`;
+    // Team workspace context — ignored by routes that don't support it.
+    const ws = getWorkspace();
+    if (ws) headers["X-Workspace"] = ws.ownerId;
   }
 
   const res = await fetch(`/api${path}${buildQuery(params)}`, {

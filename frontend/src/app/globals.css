@@ -4,36 +4,108 @@
 @tailwind components;
 @tailwind utilities;
 
+/* ── Theme tokens (RGB channels for Tailwind `rgb(var(--x) / <alpha>)`) ──
+   Light = default; `.dark` on <html> flips the whole app (ThemeProvider). */
 @layer base {
+  :root {
+    --bg: 244 247 251;       /* #f4f7fb */
+    --card: 255 255 255;     /* #ffffff */
+    --ink: 15 23 42;         /* #0f172a */
+    --muted: 100 116 139;    /* #64748b */
+    --line: 232 237 244;     /* #e8edf4 */
+    --brand-50: 243 255 209; /* #F3FFD1 — light lime tint */
+    --brand-100: 228 255 162;/* #E4FFA2 — lime tint */
+  }
+  .dark {
+    --bg: 10 10 8;           /* #0A0A08 SellFix */
+    --card: 22 22 20;        /* #161614 SellFix */
+    --ink: 242 242 237;      /* #F2F2ED SellFix */
+    --muted: 133 133 128;    /* #858580 SellFix */
+    --line: 50 50 44;        /* subtle dark border */
+    --brand-50: 26 32 10;    /* #1A200A — dark lime tint */
+    --brand-100: 37 46 15;   /* #252E0F */
+  }
+
   html {
     scroll-behavior: smooth;
   }
   body {
     @apply bg-surface text-ink antialiased;
     font-feature-settings: "cv11";
+    transition: background-color 0.2s ease, color 0.2s ease;
   }
 }
 
 @layer components {
   .input-base {
-    @apply w-full h-12 rounded-xl border border-line bg-white px-4 text-[15px] text-ink
+    @apply w-full h-12 rounded-xl border border-line bg-card px-4 text-[15px] text-ink
            shadow-soft outline-none transition
-           placeholder:text-slate-400
+           placeholder:text-muted/50
            focus:border-brand-500 focus:ring-4 focus:ring-brand-500/15;
   }
   .btn-primary {
-    @apply inline-flex h-12 items-center justify-center gap-2 rounded-xl
-           bg-gradient-to-b from-brand-500 to-brand-600 px-6 text-[15px] font-bold
-           text-white shadow-[0_14px_26px_-12px_rgba(37,99,235,.65)]
-           transition hover:brightness-105 active:translate-y-px
+    @apply inline-flex h-11 items-center justify-center gap-2 rounded-xl
+           px-6 text-[15px] font-bold
            disabled:opacity-60 disabled:pointer-events-none;
+    background: #CBFF47;
+    color: #0A0A08;
+    transition: background-color 150ms ease, transform 150ms ease, box-shadow 150ms ease;
+  }
+  .btn-primary:not(:disabled):hover {
+    background: #A3CC38;
+    transform: translateY(-2px);
+    box-shadow: 0 8px 24px -6px rgba(163, 204, 56, 0.5);
+  }
+  .btn-primary:not(:disabled):active {
+    transform: translateY(1px) scale(0.98);
+    box-shadow: none;
   }
   .btn-soft {
-    @apply inline-flex h-12 items-center justify-center gap-2 rounded-xl
+    @apply inline-flex h-11 items-center justify-center gap-2 rounded-xl
            border border-brand-100 bg-brand-50 px-6 text-[15px] font-bold text-brand-600
-           transition hover:bg-brand-100 active:translate-y-px;
+           transition-all duration-150 hover:bg-brand-100
+           hover:-translate-y-0.5 active:translate-y-px active:scale-[0.98];
   }
   .card {
-    @apply rounded-xl2 border border-line bg-white shadow-card;
+    @apply rounded-xl2 border border-line bg-card shadow-card transition-colors;
   }
+}
+
+@layer utilities {
+  /* Dark text for use on lime (#CBFF47) backgrounds */
+  .text-on-lime { color: #0A0A08; }
+}
+
+/* Dark mode: cards get a top-edge highlight so they lift off the background */
+.dark .card {
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.04),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06),
+    0 14px 40px -18px rgba(0, 0, 0, 0.4);
+}
+
+/* Skeleton shimmer */
+@keyframes shimmer {
+  0%   { background-position: -200% 0; }
+  100% { background-position:  200% 0; }
+}
+.skeleton {
+  background: linear-gradient(
+    90deg,
+    rgb(var(--line) / 0.5) 25%,
+    rgb(var(--line) / 0.9) 50%,
+    rgb(var(--line) / 0.5) 75%
+  );
+  background-size: 200% 100%;
+  animation: shimmer 1.4s ease-in-out infinite;
+  border-radius: 6px;
+}
+
+/* Issue row resolve feedback flash */
+@keyframes resolveFlash {
+  from { background-color: rgba(16, 185, 129, 0.14); }
+  to   { background-color: transparent; }
+}
+.issue-flash {
+  animation: resolveFlash 0.5s ease-out forwards;
 }

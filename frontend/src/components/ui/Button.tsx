@@ -15,12 +15,12 @@ export function Button({
   ...rest
 }: Props) {
   const base =
-    "inline-flex h-11 items-center justify-center gap-2 rounded-xl px-5 text-sm font-bold transition active:translate-y-px disabled:opacity-60 disabled:pointer-events-none";
+    "inline-flex h-11 items-center justify-center gap-2 rounded-xl px-5 text-sm font-bold transition-all duration-150 ease-out hover:-translate-y-0.5 active:translate-y-px active:scale-[0.98] disabled:opacity-60 disabled:pointer-events-none disabled:transform-none";
   const variants = {
     primary:
-      "bg-gradient-to-b from-brand-500 to-brand-600 text-white shadow-[0_14px_26px_-12px_rgba(37,99,235,.6)] hover:brightness-105",
+      "bg-brand-500 text-on-lime hover:bg-brand-600 hover:shadow-[0_8px_24px_-6px_rgba(163,204,56,0.45)]",
     soft: "border border-brand-100 bg-brand-50 text-brand-600 hover:bg-brand-100",
-    ghost: "text-muted hover:bg-slate-100 hover:text-ink",
+    ghost: "text-muted hover:text-ink hover:translate-y-0 hover:shadow-none",
     danger: "bg-red-500 text-white hover:bg-red-600",
   };
   return (
@@ -30,7 +30,7 @@ export function Button({
       {...rest}
     >
       {loading && (
-        <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />
+        <span className="h-4 w-4 animate-spin rounded-full border-2 border-black/20 border-t-black/70" />
       )}
       {children}
     </button>

@@ -1,0 +1,481 @@
+/* SellFix Landing Page — Variant H (Dark + Lime)
+   Scoped under .lp to prevent bleed into the dashboard. */
+
+/* ── Font override + CSS-variable override for design-system tokens ── */
+.lp {
+  font-family: 'Inter', system-ui, sans-serif;
+  background: #0A0A08;
+  color: #F2F2ED;
+  -webkit-font-smoothing: antialiased;
+  /* override dashboard CSS vars so text-ink/text-muted/card render correctly in dark context */
+  --ink: 242 242 237;
+  --muted: 133 133 128;
+  --surface: 15 15 13;
+  --card: 22 22 20;
+  --line: 50 50 44;
+  --brand-50: 22 22 20;
+  --brand-100: 30 30 26;
+}
+.lp h1, .lp h2, .lp h3, .lp h4, .lp .lp-hf {
+  font-family: 'Bricolage Grotesque', 'Space Grotesk', sans-serif;
+}
+
+/* ── Hero: dot-grid overlay ── */
+.lp-hero {
+  position: relative;
+  overflow: hidden;
+}
+.lp-hero::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(circle, rgba(255,255,255,.035) 1px, transparent 1px);
+  background-size: 40px 40px;
+  pointer-events: none;
+  z-index: 0;
+}
+.lp-hero > .lp-w { position: relative; z-index: 1; }
+
+/* ── Service card hover ── */
+.lp-svc-bar {
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 2px;
+  background: #CBFF47;
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform .4s cubic-bezier(.4,0,.2,1);
+}
+.lp-svc { transition: background .28s cubic-bezier(.4,0,.2,1); }
+.lp-svc:hover { background: #1E1E1B; }
+.lp-svc:hover .lp-svc-bar { transform: scaleX(1); }
+.lp-svc:hover .lp-svc-link { color: #CBFF47; gap: 8px; }
+.lp-svc-link { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; font-weight: 600; color: #464640; transition: color .28s ease, gap .28s ease; }
+
+/* ── Process step hover ── */
+.lp-step-bar {
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 2px;
+  background: #CBFF47;
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform .4s cubic-bezier(.4,0,.2,1);
+}
+.lp-step { transition: background .28s cubic-bezier(.4,0,.2,1); }
+.lp-step:hover { background: #1E1E1B; }
+.lp-step:hover .lp-step-bar { transform: scaleX(1); }
+
+/* ── Project card lime underline ── */
+.lp-proj-card { transition: transform .28s cubic-bezier(.4,0,.2,1), box-shadow .28s cubic-bezier(.4,0,.2,1); }
+.lp-proj-card:hover { transform: translateY(-3px); box-shadow: 0 12px 40px rgba(0,0,0,.6), 0 4px 12px rgba(0,0,0,.5); }
+.lp-lime-line {
+  position: absolute;
+  bottom: 0; left: 0; right: 0;
+  height: 2px;
+  background: #CBFF47;
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform .6s cubic-bezier(.4,0,.2,1);
+}
+.lp-proj-card:hover .lp-lime-line { transform: scaleX(1); }
+.lp-proj-link { color: #464640; transition: color .28s ease; }
+.lp-proj-card:hover .lp-proj-link { color: #CBFF47; }
+
+/* ── Case card ── */
+.lp-case-card { transition: transform .28s cubic-bezier(.4,0,.2,1), box-shadow .28s cubic-bezier(.4,0,.2,1); }
+.lp-case-card:hover { transform: translateY(-2px); box-shadow: 0 12px 40px rgba(0,0,0,.6); }
+
+/* ── Testimonial ── */
+.lp-tcard { transition: border-color .22s ease, background .22s ease; }
+.lp-tcard:hover { border-color: rgba(255,255,255,.13) !important; background: #1E1E1B !important; }
+
+/* ── FAQ accordion ── */
+.lp-faq-body {
+  max-height: 0;
+  overflow: hidden;
+  transition: max-height .36s cubic-bezier(.4,0,.2,1);
+}
+.lp-faq-item.open .lp-faq-body { max-height: 320px; }
+.lp-faq-ic {
+  width: 22px; height: 22px;
+  border: 1px solid rgba(255,255,255,.13);
+  border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  flex-shrink: 0;
+  color: #858580;
+  transition: all .28s cubic-bezier(.4,0,.2,1);
+}
+.lp-faq-ic svg { transition: transform .28s cubic-bezier(.4,0,.2,1); }
+.lp-faq-item.open .lp-faq-ic { background: #CBFF47; border-color: #CBFF47; color: #0A0A08; }
+.lp-faq-item.open .lp-faq-ic svg { transform: rotate(45deg); }
+
+/* ── Final CTA dot pattern ── */
+.lp-cta-wrap {
+  position: relative;
+  overflow: hidden;
+}
+.lp-cta-wrap::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(circle, rgba(0,0,0,.06) 1px, transparent 1px);
+  background-size: 36px 36px;
+  pointer-events: none;
+}
+.lp-cta-wrap > * { position: relative; z-index: 1; }
+
+/* ── Button transitions ── */
+.lp-btn-lime { transition: background .22s ease, transform .22s ease !important; }
+.lp-btn-lime:hover { background: #A3CC38 !important; transform: translateY(-1px); }
+.lp-btn-ghost { transition: color .22s ease !important; }
+.lp-btn-ghost:hover { color: #F2F2ED !important; }
+
+/* ── Nav link ── */
+.lp-nav-link { transition: color .22s ease; }
+.lp-nav-link:hover { color: #F2F2ED !important; }
+
+/* ── Footer links ── */
+.lp-ftr-link { transition: color .22s ease; }
+.lp-ftr-link:hover { color: #F2F2ED !important; }
+
+/* ── Pricing card highlight ── */
+.lp-pricing-active {
+  border-color: #CBFF47 !important;
+  box-shadow: 0 0 0 1px #CBFF47, 0 16px 48px rgba(203,255,71,.08);
+}
+
+/* ── Override Tailwind components inside .lp ── */
+.lp .input-base {
+  background: #161614 !important;
+  border-color: rgba(255,255,255,.13) !important;
+  color: #F2F2ED !important;
+}
+.lp .input-base::placeholder { color: #3a3a36 !important; }
+.lp .input-base:focus {
+  border-color: #CBFF47 !important;
+  box-shadow: 0 0 0 3px rgba(203,255,71,.12) !important;
+}
+.lp .btn-primary {
+  background: #CBFF47 !important;
+  background-image: none !important;
+  color: #0A0A08 !important;
+  box-shadow: none !important;
+  font-family: 'Inter', sans-serif;
+}
+.lp .btn-primary:not(:disabled):hover { filter: brightness(.88) !important; transform: none !important; }
+.lp .card {
+  background: #161614 !important;
+  border-color: rgba(255,255,255,.07) !important;
+}
+.lp .btn-soft {
+  background: rgba(203,255,71,.06) !important;
+  border-color: rgba(203,255,71,.15) !important;
+  color: #A3CC38 !important;
+}
+.lp .btn-soft:hover { background: rgba(203,255,71,.12) !important; }
+
+/* ── Override Button component (primary variant) inside .lp
+   Button.tsx applies utility classes directly, not .btn-primary.
+   Target from-brand-500 which is unique to the primary variant. ── */
+.lp button.from-brand-500 {
+  background: #CBFF47 !important;
+  background-image: none !important;
+  color: #0A0A08 !important;
+  box-shadow: none !important;
+  font-family: 'Inter', system-ui, sans-serif;
+}
+.lp button.from-brand-500:not(:disabled):hover {
+  filter: brightness(.88) !important;
+}
+.lp button.from-brand-500:disabled {
+  opacity: 0.55 !important;
+}
+
+/* ── Reduced motion ── */
+@media (prefers-reduced-motion: reduce) {
+  .lp-svc-bar, .lp-step-bar, .lp-lime-line, .lp-faq-body,
+  .lp-faq-ic, .lp-faq-ic svg, .lp-btn-lime,
+  .lp-proj-card, .lp-case-card, .lp-tcard { transition: none !important; }
+}
+
+/* ═══════════════════════════════════════════════
+   EXPLICIT BRAND COMPONENTS
+   (brand colors defined in CSS, not Tailwind JIT)
+═══════════════════════════════════════════════ */
+
+/* Badge pill */
+.lp-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 14px 5px 8px;
+  background: #161614;
+  border: 1px solid rgba(255,255,255,.13);
+  border-radius: 100px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #858580;
+}
+.lp-badge-dot {
+  width: 6px; height: 6px;
+  border-radius: 50%;
+  background: #CBFF47;
+  flex-shrink: 0;
+}
+
+/* Primary CTA button (lime) */
+.lp-btn-primary {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 13px 24px;
+  background: #CBFF47;
+  color: #0A0A08 !important;
+  font-family: 'Inter', system-ui, sans-serif;
+  font-weight: 600;
+  font-size: 14px;
+  letter-spacing: .02em;
+  border-radius: 4px;
+  text-decoration: none !important;
+  border: none;
+  cursor: pointer;
+  transition: background .22s ease, transform .22s ease;
+  line-height: 1;
+}
+.lp-btn-primary:hover { background: #A3CC38; transform: translateY(-1px); }
+
+/* Secondary CTA (ghost/text) */
+.lp-btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: 'Inter', system-ui, sans-serif;
+  font-weight: 600;
+  font-size: 14px;
+  color: #858580 !important;
+  text-decoration: none !important;
+  background: none;
+  border: none;
+  cursor: pointer;
+  padding: 0;
+  transition: color .22s ease;
+}
+.lp-btn-secondary:hover { color: #F2F2ED !important; }
+
+/* Nav buttons */
+.lp-nav-login {
+  display: none;
+  padding: 9px 18px;
+  border: 1px solid rgba(255,255,255,.13);
+  border-radius: 4px;
+  font-family: 'Inter', system-ui, sans-serif;
+  font-size: 13px;
+  font-weight: 600;
+  color: #858580;
+  text-decoration: none;
+  background: none;
+  transition: border-color .22s ease, color .22s ease;
+}
+.lp-nav-login:hover { border-color: #CBFF47; color: #CBFF47; }
+@media (min-width: 640px) { .lp-nav-login { display: inline-flex; align-items: center; } }
+
+.lp-nav-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 9px 18px;
+  background: #CBFF47;
+  color: #0A0A08 !important;
+  font-family: 'Inter', system-ui, sans-serif;
+  font-size: 13px;
+  font-weight: 600;
+  border-radius: 4px;
+  text-decoration: none !important;
+  transition: background .22s ease, transform .22s ease;
+}
+.lp-nav-cta:hover { background: #A3CC38; transform: translateY(-1px); }
+
+/* Stats strip */
+.lp-stats-strip {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  border-top: 1px solid rgba(255,255,255,.07);
+}
+.lp-stat-cell {
+  padding: 28px 0 28px 40px;
+  border-right: 1px solid rgba(255,255,255,.07);
+}
+.lp-stat-cell:first-child { padding-left: 0; }
+.lp-stat-cell:last-child { border-right: none; }
+.lp-stat-val {
+  font-family: 'Bricolage Grotesque', 'Space Grotesk', sans-serif;
+  font-weight: 800;
+  font-size: clamp(24px, 2.8vw, 34px);
+  line-height: 1;
+  letter-spacing: -.02em;
+  margin-bottom: 6px;
+  color: #F2F2ED;
+}
+.lp-stat-lbl {
+  font-size: 13px;
+  color: #464640;
+  line-height: 1.4;
+  white-space: pre-line;
+}
+
+/* Quick audit container */
+.lp-quick-wrap {
+  margin-top: 56px;
+  border: 1px solid rgba(255,255,255,.07);
+  border-radius: 8px;
+  background: #0F0F0D;
+  padding: 20px 24px 24px;
+}
+.lp-quick-label {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: .16em;
+  text-transform: uppercase;
+  color: #464640;
+  margin-bottom: 16px;
+  font-family: 'Inter', system-ui, sans-serif;
+}
+
+/* Pricing popular tag */
+.lp-popular-tag {
+  position: absolute;
+  top: -14px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #CBFF47;
+  color: #0A0A08;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  padding: 3px 12px;
+  border-radius: 4px;
+  white-space: nowrap;
+  font-family: 'Inter', system-ui, sans-serif;
+}
+
+/* Pricing card */
+.lp-plan-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  border-radius: 8px;
+  border: 1px solid rgba(255,255,255,.07);
+  background: #161614;
+  padding: 32px;
+}
+.lp-plan-card-popular {
+  border-color: #CBFF47;
+  box-shadow: 0 0 0 1px #CBFF47, 0 16px 48px rgba(203,255,71,.08);
+}
+.lp-plan-name {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  color: #464640;
+  margin-bottom: 4px;
+}
+.lp-plan-price {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  line-height: 1;
+  margin-bottom: 8px;
+}
+.lp-plan-price-num {
+  font-family: 'Bricolage Grotesque', sans-serif;
+  font-weight: 800;
+  font-size: clamp(36px, 4vw, 52px);
+  letter-spacing: -.04em;
+  color: #F2F2ED;
+}
+.lp-plan-price-period {
+  font-size: 13px;
+  color: #464640;
+  margin-bottom: 8px;
+  font-family: 'Inter', sans-serif;
+}
+.lp-plan-desc { font-size: 14px; color: #858580; margin-bottom: 24px; }
+.lp-plan-features { flex: 1; display: flex; flex-direction: column; gap: 12px; margin-bottom: 32px; }
+.lp-plan-feature {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+  color: #858580;
+  font-family: 'Inter', sans-serif;
+}
+.lp-plan-cta {
+  display: inline-flex;
+  width: 100%;
+  align-items: center;
+  justify-content: center;
+  padding: 13px 20px;
+  border-radius: 4px;
+  font-family: 'Inter', sans-serif;
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none !important;
+  transition: background .22s ease, color .22s ease, border-color .22s ease;
+}
+.lp-plan-cta-lime { background: #CBFF47; color: #0A0A08 !important; }
+.lp-plan-cta-lime:hover { background: #A3CC38; }
+.lp-plan-cta-outline { border: 1px solid rgba(255,255,255,.13); color: #858580 !important; background: none; }
+.lp-plan-cta-outline:hover { border-color: #CBFF47; color: #CBFF47 !important; }
+
+/* ═══════════════════════════════════════════════
+   MOBILE RESPONSIVE
+═══════════════════════════════════════════════ */
+@media (max-width: 767px) {
+  /* Stats strip: 2×2 on mobile */
+  .lp-stats-strip { grid-template-columns: repeat(2, 1fr); }
+  .lp-stat-cell { padding: 20px 16px; border-right: 1px solid rgba(255,255,255,.07); border-bottom: 1px solid rgba(255,255,255,.07); }
+  .lp-stat-cell:first-child { padding-left: 16px; }
+  .lp-stat-cell:nth-child(2) { border-right: none; }
+  .lp-stat-cell:nth-child(3) { border-bottom: none; }
+  .lp-stat-cell:last-child { border-right: none; border-bottom: none; }
+
+  /* CTA wrap */
+  .lp-cta-wrap { padding: 64px 20px; }
+
+  /* Cases: single column */
+  .lp-case-card { display: flex !important; flex-direction: column !important; }
+  .lp-case-img { min-height: 180px; }
+
+  /* Quick audit wrap */
+  .lp-quick-wrap { padding: 16px 16px 20px; margin-top: 40px; }
+
+  /* Plan cards: 1 col */
+  .lp-plans-grid { grid-template-columns: 1fr !important; }
+
+  /* Service grid: 1 col */
+  .lp-svc-grid { grid-template-columns: 1fr !important; }
+
+  /* Process steps: 1 col */
+  .lp-steps-grid { grid-template-columns: 1fr !important; }
+
+  /* Testimonial grid: 1 col */
+  .lp-testi-grid { grid-template-columns: 1fr !important; }
+
+  /* FAQ grid: 1 col */
+  .lp-faq-grid { grid-template-columns: 1fr !important; }
+  .lp-faq-sticky { position: static !important; }
+
+  /* Footer grid: 2 cols */
+  .lp-footer-grid { grid-template-columns: 1fr 1fr !important; gap: 32px !important; }
+  .lp-footer-brand { grid-column: 1 / -1; }
+}
+
+@media (max-width: 479px) {
+  .lp-stat-val { font-size: 20px; }
+  .lp-btn-primary { padding: 12px 20px; font-size: 13px; }
+  .lp-footer-grid { grid-template-columns: 1fr !important; }
+}
+

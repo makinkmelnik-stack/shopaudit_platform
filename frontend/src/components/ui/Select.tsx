@@ -9,7 +9,7 @@ export function Select({ options, className, ...rest }: Props) {
   return (
     <select
       className={cn(
-        "h-11 rounded-xl border border-line bg-white px-3 text-sm text-ink shadow-soft outline-none transition focus:border-brand-500 focus:ring-4 focus:ring-brand-500/15",
+        "h-11 rounded-xl border border-line bg-card px-3 text-sm text-ink shadow-soft outline-none transition focus:border-brand-500 focus:ring-4 focus:ring-brand-500/15",
         className
       )}
       {...rest}

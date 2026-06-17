@@ -19,6 +19,13 @@ import analyticsRoutes from "./modules/analytics/analytics.routes";
 import telegramRoutes from "./modules/telegram/telegram.routes";
 import settingsRoutes from "./modules/settings/settings.routes";
 import adminRoutes from "./modules/admin/admin.routes";
+import monitoringRoutes from "./modules/monitoring/monitoring.routes";
+import integrationsRoutes from "./modules/integrations/integrations.routes";
+import notificationsRoutes from "./modules/notifications/notifications.routes";
+import apiKeysRoutes from "./modules/apikeys/apikeys.routes";
+import v1Routes from "./modules/v1/v1.routes";
+import { brandingRoutes, publicReportRoutes } from "./modules/branding/branding.routes";
+import teamRoutes from "./modules/team/team.routes";
 
 export function createApp(): Application {
   const app = express();
@@ -45,6 +52,12 @@ export function createApp(): Application {
     rateLimit({ windowMs: 60_000, limit: 10, standardHeaders: true, legacyHeaders: false })
   );
 
+  // Tighter limit on auth endpoints — slows credential brute-forcing.
+  app.use(
+    "/api/auth",
+    rateLimit({ windowMs: 60_000, limit: 20, standardHeaders: true, legacyHeaders: false })
+  );
+
   // Health check
   app.get("/api/health", (_req, res) => {
     res.json({ status: "ok", time: new Date().toISOString() });
@@ -58,6 +71,25 @@ export function createApp(): Application {
   app.use("/api/telegram", telegramRoutes);
   app.use("/api/settings", settingsRoutes);
   app.use("/api/admin", adminRoutes);
+  app.use("/api/monitoring", monitoringRoutes);
+  app.use("/api/integrations", integrationsRoutes);
+  app.use("/api/notifications", notificationsRoutes);
+  app.use("/api/api-keys", apiKeysRoutes);
+  app.use("/api/branding", brandingRoutes);
+  app.use("/api/team", teamRoutes);
+  // Public branded reports (no auth) — own rate limit against scraping.
+  app.use(
+    "/api/public",
+    rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: true, legacyHeaders: false }),
+    publicReportRoutes
+  );
+
+  // Public programmatic API (Phase 4, Premium) — API-key auth, own rate limit.
+  app.use(
+    "/api/v1",
+    rateLimit({ windowMs: 60_000, limit: 60, standardHeaders: true, legacyHeaders: false }),
+    v1Routes
+  );
 
   // 404 + error handler (must be last)
   app.use(notFoundHandler);

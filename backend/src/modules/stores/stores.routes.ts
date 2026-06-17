@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { storesController } from "./stores.controller";
 import { authenticate } from "../../middleware/auth";
+import { workspaceContext } from "../../middleware/workspace";
 import { validate } from "../../middleware/validate";
 import { asyncHandler } from "../../utils/asyncHandler";
 import { paginationQuerySchema } from "../../utils/pagination";
@@ -13,6 +14,7 @@ import {
 const router = Router();
 
 router.use(authenticate);
+router.use(asyncHandler(workspaceContext));
 
 router.get("/", validate(paginationQuerySchema, "query"), asyncHandler(storesController.list));
 router.post("/", validate(createStoreSchema), asyncHandler(storesController.create));

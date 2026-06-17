@@ -34,12 +34,12 @@ export function QuickAuditWidget() {
 
   return (
     <div className="mt-9 animate-fadeUp">
-      <label className="mb-3 block text-left text-sm font-bold text-slate-700">
+      <label className="mb-3 block text-left text-sm font-bold text-ink">
         Вставте адресу вашого сайту
       </label>
       <div className="flex flex-col gap-3 sm:flex-row">
         <div className="relative flex-1">
-          <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-slate-400">
+          <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-muted">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="h-5 w-5" strokeLinecap="round">
               <path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1.5 1.5" />
               <path d="M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1.5-1.5" />
@@ -63,7 +63,7 @@ export function QuickAuditWidget() {
       {/* Feature pills */}
       <div className="mt-5 flex flex-wrap justify-center gap-x-6 gap-y-3">
         {FEATURES.map((f) => (
-          <span key={f} className="flex items-center gap-2 text-sm font-semibold text-slate-600">
+          <span key={f} className="flex items-center gap-2 text-sm font-semibold text-muted">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="h-5 w-5 text-brand-600" strokeLinecap="round" strokeLinejoin="round">
               <circle cx="12" cy="12" r="9" />
               <path d="M8.5 12.2 11 14.7l4.5-5" />
@@ -74,7 +74,7 @@ export function QuickAuditWidget() {
       </div>
 
       {error && (
-        <div className="mt-6 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-600">
+        <div className="mt-6 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-600 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-400">
           {error}
         </div>
       )}
@@ -101,9 +101,9 @@ function QuickResultCard({ result }: { result: QuickAuditResult }) {
       </div>
 
       <div className="mt-5 grid grid-cols-3 gap-3">
-        <Stat label="Критичні" value={result.criticalCount} cls="text-red-600 bg-red-50" />
-        <Stat label="Попередження" value={result.warningCount} cls="text-amber-600 bg-amber-50" />
-        <Stat label="Інфо" value={result.infoCount} cls="text-blue-600 bg-blue-50" />
+        <Stat label="Критичні" value={result.criticalCount} cls="text-red-600 bg-red-50 dark:bg-red-500/15 dark:text-red-400" />
+        <Stat label="Попередження" value={result.warningCount} cls="text-amber-600 bg-amber-50 dark:bg-amber-500/15 dark:text-amber-400" />
+        <Stat label="Інфо" value={result.infoCount} cls="text-blue-600 bg-blue-50 dark:bg-blue-500/15 dark:text-blue-400" />
       </div>
 
       {result.summary.length > 0 && (
@@ -111,7 +111,7 @@ function QuickResultCard({ result }: { result: QuickAuditResult }) {
           {result.summary.slice(0, 6).map((f, i) => (
             <li key={i} className="flex items-start gap-2 text-sm">
               <span className={`mt-1.5 h-2 w-2 flex-none rounded-full ${SEVERITY_META[f.severity]?.dot}`} />
-              <span className="text-slate-600">{f.message}</span>
+              <span className="text-muted">{f.message}</span>
             </li>
           ))}
         </ul>

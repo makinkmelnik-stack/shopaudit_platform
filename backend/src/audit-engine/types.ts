@@ -43,4 +43,13 @@ export const ISSUE_LABELS: Record<string, string> = {
   missing_og: "Відсутня Open Graph розмітка",
   no_schema_org: "Відсутня Schema.org розмітка",
   slow_response: "Повільна відповідь сервера",
+  // Phase 1 additions (Part 3)
+  incomplete_product_schema: "Неповна Schema.org Product",
+  noindex_page: "Сторінка закрита від індексації",
+  missing_viewport: "Відсутній viewport (мобільні)",
+  hreflang_issue: "Проблема з hreflang",
+  thin_content: "Тонкий контент",
+  redirect_chain: "Ланцюжок редиректів",
+  no_compression: "Без стиснення (gzip/br)",
+  large_image: "Завеликі зображення",
 };

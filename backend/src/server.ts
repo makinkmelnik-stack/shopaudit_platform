@@ -5,6 +5,7 @@ import { createApp } from "./app";
 import { env } from "./config/env";
 import { logger } from "./lib/logger";
 import { prisma } from "./lib/prisma";
+import { startMonitoringScheduler } from "./monitoring/scheduler";
 
 async function main() {
   // Verify DB connectivity early — fail fast with a clear message.
@@ -15,6 +16,9 @@ async function main() {
   const server = app.listen(env.PORT, () => {
     logger.info("server_started", { port: env.PORT, env: env.NODE_ENV });
   });
+
+  // Phase 2 — background monitoring (opt-in via MONITORING_ENABLED).
+  startMonitoringScheduler();
 
   const shutdown = async (signal: string) => {
     logger.info("shutdown_start", { signal });

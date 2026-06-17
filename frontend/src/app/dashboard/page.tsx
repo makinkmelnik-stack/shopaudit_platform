@@ -2,24 +2,36 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { apiFetch } from "@/lib/api";
+import { apiFetch, ApiError } from "@/lib/api";
 import { formatDate, scoreColor, STATUS_META } from "@/lib/utils";
 import { StatCard } from "@/components/dashboard/StatCard";
 import { Badge } from "@/components/ui/Badge";
-import { PageLoader } from "@/components/ui/Spinner";
+import { ErrorNote } from "@/components/ui/ErrorNote";
+import { SkeletonStatCards, SkeletonTableRows } from "@/components/ui/Spinner";
 import type { AnalyticsOverview } from "@/types/api";
 
 export default function DashboardOverview() {
   const [data, setData] = useState<AnalyticsOverview | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     apiFetch<AnalyticsOverview>("/analytics/overview")
       .then(setData)
+      .catch((e) =>
+        setError(e instanceof ApiError ? e.message : "Не вдалося завантажити дані")
+      )
       .finally(() => setLoading(false));
   }, []);
 
-  if (loading) return <PageLoader />;
+  if (loading) return (
+    <div className="space-y-6">
+      <div><div className="skeleton h-8 w-32 rounded" /><div className="skeleton mt-1.5 h-3 w-48 rounded" /></div>
+      <SkeletonStatCards />
+      <SkeletonTableRows rows={4} cols={3} />
+    </div>
+  );
+  if (error) return <ErrorNote message={error} />;
   if (!data) return null;
 
   const sev = data.openIssuesBySeverity;
@@ -27,25 +39,35 @@ export default function DashboardOverview() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-extrabold">Огляд</h1>
+        <h1 className="text-3xl font-extrabold">Огляд</h1>
         <p className="text-sm text-muted">Загальна статистика ваших аудитів</p>
       </div>
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <StatCard label="Магазинів" value={data.cards.stores} />
-        <StatCard label="Усього аудитів" value={data.cards.audits} accent="emerald" />
-        <StatCard label="Завершено" value={data.cards.completedAudits} accent="emerald" />
-        <StatCard
-          label="Середня оцінка"
-          value={data.cards.avgScore ?? "—"}
-          hint="по завершених аудитах"
-          accent={data.cards.avgScore && data.cards.avgScore >= 80 ? "emerald" : "amber"}
-        />
+        {[
+          { label: "Магазинів", value: data.cards.stores, accent: "brand" as const },
+          { label: "Усього аудитів", value: data.cards.audits, accent: "emerald" as const },
+          { label: "Завершено", value: data.cards.completedAudits, accent: "emerald" as const },
+          {
+            label: "Середня оцінка",
+            value: data.cards.avgScore ?? "—",
+            hint: "по завершених аудитах",
+            accent: (data.cards.avgScore && data.cards.avgScore >= 80 ? "emerald" : "amber") as "emerald" | "amber",
+          },
+        ].map((card, i) => (
+          <div
+            key={card.label}
+            className="animate-fadeUp"
+            style={{ animationDelay: `${i * 80}ms` }}
+          >
+            <StatCard {...card} />
+          </div>
+        ))}
       </div>
 
       {/* Open issues by severity */}
       <div className="card p-5">
-        <h2 className="mb-4 text-base font-extrabold">Відкриті проблеми</h2>
+        <h2 className="mb-4 text-lg font-extrabold">Відкриті проблеми</h2>
         <div className="grid grid-cols-3 gap-4">
           <SeverityBar label="Критичні" value={sev.CRITICAL} total={sev.CRITICAL + sev.WARNING + sev.INFO} cls="bg-red-500" />
           <SeverityBar label="Попередження" value={sev.WARNING} total={sev.CRITICAL + sev.WARNING + sev.INFO} cls="bg-amber-500" />
@@ -56,7 +78,7 @@ export default function DashboardOverview() {
       {/* Recent audits */}
       <div className="card overflow-hidden">
         <div className="flex items-center justify-between border-b border-line px-5 py-4">
-          <h2 className="text-base font-extrabold">Останні аудити</h2>
+          <h2 className="text-lg font-extrabold">Останні аудити</h2>
           <Link href="/dashboard/audits" className="text-sm font-semibold text-brand-600">
             Усі →
           </Link>
@@ -69,7 +91,7 @@ export default function DashboardOverview() {
               <Link
                 key={a.id}
                 href={`/dashboard/audits/${a.id}`}
-                className="flex items-center justify-between px-5 py-3.5 transition hover:bg-slate-50"
+                className="flex items-center justify-between px-5 py-3.5 transition hover:bg-surface"
               >
                 <div className="min-w-0">
                   <p className="truncate text-sm font-semibold">{a.store?.name}</p>
@@ -103,15 +125,28 @@ function SeverityBar({
   total: number;
   cls: string;
 }) {
-  const pct = total > 0 ? Math.round((value / total) * 100) : 0;
+  const target = total > 0 ? Math.round((value / total) * 100) : 0;
+  const [width, setWidth] = useState(0);
+
+  useEffect(() => {
+    let id: ReturnType<typeof requestAnimationFrame>;
+    const t = requestAnimationFrame(() => {
+      id = requestAnimationFrame(() => setWidth(target));
+    });
+    return () => { cancelAnimationFrame(t); cancelAnimationFrame(id); };
+  }, [target]);
+
   return (
     <div>
       <div className="mb-1.5 flex items-baseline justify-between">
         <span className="text-xs font-semibold text-muted">{label}</span>
         <span className="text-lg font-extrabold">{value}</span>
       </div>
-      <div className="h-2 overflow-hidden rounded-full bg-slate-100">
-        <div className={`h-full ${cls}`} style={{ width: `${pct}%` }} />
+      <div className="h-2 overflow-hidden rounded-full bg-line">
+        <div
+          className={`h-full transition-[width] duration-700 ease-out ${cls}`}
+          style={{ width: `${width}%` }}
+        />
       </div>
     </div>
   );
