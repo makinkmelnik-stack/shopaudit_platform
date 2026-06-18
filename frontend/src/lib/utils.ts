@@ -11,6 +11,20 @@ export function scoreColor(score: number | null | undefined): string {
   return "text-red-500";
 }
 
+/** Password strength scorer — 0-5 score, labels in Ukrainian. Returns empty label for empty input. */
+export function passwordStrength(pw: string): { score: number; label: string; color: string } {
+  if (!pw) return { score: 0, label: "", color: "" };
+  let score = 0;
+  if (pw.length >= 8) score++;
+  if (pw.length >= 12) score++;
+  if (/[A-Z]/.test(pw)) score++;
+  if (/[0-9]/.test(pw)) score++;
+  if (/[^A-Za-z0-9]/.test(pw)) score++;
+  if (score <= 1) return { score, label: "Слабкий", color: "#ef4444" };
+  if (score <= 3) return { score, label: "Середній", color: "#f59e0b" };
+  return { score, label: "Надійний", color: "#10b981" };
+}
+
 export function formatDate(iso: string | null | undefined): string {
   if (!iso) return "—";
   return new Date(iso).toLocaleString("uk-UA", {

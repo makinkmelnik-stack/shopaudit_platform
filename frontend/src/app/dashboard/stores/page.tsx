@@ -14,7 +14,7 @@ import { ConfirmModal } from "@/components/ui/ConfirmModal";
 import { Select } from "@/components/ui/Select";
 import { Pagination } from "@/components/ui/Pagination";
 import { EmptyState } from "@/components/ui/EmptyState";
-import { PageLoader } from "@/components/ui/Spinner";
+import { SkeletonStoreCards } from "@/components/ui/Spinner";
 import type { Paginated, Store, StorePlatform } from "@/types/api";
 
 const PLATFORM_LABELS: Record<StorePlatform, string> = {
@@ -111,7 +111,7 @@ export default function StoresPage() {
       </div>
 
       {loading ? (
-        <PageLoader />
+        <SkeletonStoreCards />
       ) : !data || data.data.length === 0 ? (
         <EmptyState
           title="Магазинів не знайдено"
@@ -130,8 +130,12 @@ export default function StoresPage() {
       ) : (
         <>
           <div className="grid gap-3 sm:grid-cols-2">
-            {data.data.map((store) => (
-              <div key={store.id} className="card p-5">
+            {data.data.map((store, i) => (
+              <div
+                key={store.id}
+                className="card p-5 motion-safe:animate-fadeUp"
+                style={{ animationDelay: `${i * 55}ms`, animationFillMode: "both" }}
+              >
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <h3 className="truncate text-base font-extrabold">{store.name}</h3>

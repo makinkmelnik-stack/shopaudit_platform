@@ -2,7 +2,9 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import { toast } from "sonner";
 import { apiFetch, ApiError } from "@/lib/api";
+import { ConfirmModal } from "@/components/ui/ConfirmModal";
 import { useAuth } from "@/lib/auth";
 import { cn } from "@/lib/utils";
 import { roleToPlanId, planHasAnalytics, planHasMonitoring } from "@/lib/plans";
@@ -11,7 +13,7 @@ import { Select } from "@/components/ui/Select";
 import { Input } from "@/components/ui/Input";
 import { Upsell } from "@/components/ui/Upsell";
 import { ErrorNote } from "@/components/ui/ErrorNote";
-import { PageLoader, Spinner } from "@/components/ui/Spinner";
+import { SkeletonTableRows, Spinner } from "@/components/ui/Spinner";
 import { EmptyState } from "@/components/ui/EmptyState";
 import type {
   GoogleStatus,
@@ -104,7 +106,7 @@ function NotificationsSection() {
             />
           )}
           {channels === null ? (
-            <PageLoader />
+            <SkeletonTableRows rows={2} cols={3} />
           ) : channels.length === 0 && !adding ? (
             <div className="card p-5 text-sm text-muted">
               Каналів ще немає. Додайте Slack або Discord webhook, щоб отримувати алерти моніторингу
@@ -182,6 +184,7 @@ function ChannelRow({
 }) {
   const [busy, setBusy] = useState(false);
   const [testMsg, setTestMsg] = useState<string | null>(null);
+  const [toDelete, setToDelete] = useState(false);
 
   async function patch(field: Partial<Pick<NotificationChannel, "enabled" | "alertOnDown" | "notifyOnAudit">>) {
     setBusy(true);
@@ -206,8 +209,8 @@ function ChannelRow({
     }
   }
 
-  async function remove() {
-    if (!confirm("Видалити канал?")) return;
+  async function confirmDelete() {
+    setToDelete(false);
     setBusy(true);
     await apiFetch(`/notifications/${channel.id}`, { method: "DELETE" });
     await onChange();
@@ -232,7 +235,7 @@ function ChannelRow({
             Тест
           </button>
           <button
-            onClick={remove}
+            onClick={() => setToDelete(true)}
             disabled={busy}
             className="rounded-lg px-2.5 py-1 text-xs font-semibold text-red-500 hover:bg-red-50 disabled:opacity-50 dark:hover:bg-red-500/15"
           >
@@ -251,6 +254,15 @@ function ChannelRow({
           Звіти аудитів
         </TogglePill>
       </div>
+      <ConfirmModal
+        open={toDelete}
+        title="Видалити канал"
+        message={`Видалити канал «${channel.label || "Канал"}»? Сповіщення через нього надходити не будуть.`}
+        confirmLabel="Видалити"
+        dangerous
+        onClose={() => setToDelete(false)}
+        onConfirm={() => { void confirmDelete(); }}
+      />
     </div>
   );
 }
@@ -293,6 +305,7 @@ function GoogleSection() {
   const [status, setStatus] = useState<GoogleStatus | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [confirmDisconnect, setConfirmDisconnect] = useState(false);
 
   const loadStatus = useCallback(async () => {
     try {
@@ -316,8 +329,8 @@ function GoogleSection() {
     window.location.href = url;
   }
 
-  async function disconnect() {
-    if (!confirm("Відключити Google-акаунт?")) return;
+  async function doDisconnect() {
+    setConfirmDisconnect(false);
     await apiFetch("/integrations/google", { method: "DELETE" });
     await loadStatus();
   }
@@ -329,7 +342,7 @@ function GoogleSection() {
       {!allowed ? (
         <SlimUpsell text="GA4 / Search Console — у тарифі Standard і вище." />
       ) : loading ? (
-        <PageLoader />
+        <SkeletonTableRows rows={1} cols={3} />
       ) : loadError ? (
         <ErrorNote message={loadError} />
       ) : !status?.configured ? (
@@ -355,8 +368,17 @@ function GoogleSection() {
           </Button>
         </div>
       ) : (
-        <ConnectedView status={status} onDisconnect={disconnect} />
+        <ConnectedView status={status} onDisconnect={() => setConfirmDisconnect(true)} />
       )}
+      <ConfirmModal
+        open={confirmDisconnect}
+        title="Відключити Google-акаунт"
+        message="Відключити Google-акаунт? Дані GA4 і Search Console більше не відображатимуться."
+        confirmLabel="Відключити"
+        dangerous
+        onClose={() => setConfirmDisconnect(false)}
+        onConfirm={() => { void doDisconnect(); }}
+      />
     </section>
   );
 }
@@ -407,7 +429,7 @@ function ConnectedView({
       </div>
 
       {loading ? (
-        <PageLoader />
+        <SkeletonTableRows rows={2} cols={3} />
       ) : stores.length === 0 ? (
         <EmptyState
           title="Спочатку додайте магазин"
@@ -435,7 +457,6 @@ function StoreLinkRow({
   const [gsc, setGsc] = useState(store.gscSiteUrl ?? "");
   const [ga4, setGa4] = useState(store.ga4PropertyId ?? "");
   const [saving, setSaving] = useState(false);
-  const [saved, setSaved] = useState(false);
   const [overview, setOverview] = useState<IntegrationOverview | null>(null);
   const [loadingData, setLoadingData] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -451,14 +472,13 @@ function StoreLinkRow({
 
   async function save() {
     setSaving(true);
-    setSaved(false);
     setError(null);
     try {
       await apiFetch(`/integrations/google/stores/${store.id}`, {
         method: "PUT",
         body: { gscSiteUrl: gsc || null, ga4PropertyId: ga4 || null },
       });
-      setSaved(true);
+      toast.success("Інтеграцію збережено");
     } catch (e) {
       setError(e instanceof ApiError ? e.message : "Помилка збереження");
     } finally {
@@ -488,12 +508,9 @@ function StoreLinkRow({
           <h3 className="truncate text-base font-extrabold">{store.name}</h3>
           <p className="truncate text-xs text-muted">{store.url}</p>
         </div>
-        <div className="flex items-center gap-2">
-          {saved && <span className="text-xs font-semibold text-emerald-600">Збережено ✓</span>}
-          <Button onClick={save} loading={saving} variant="soft" className="h-9">
-            Зберегти
-          </Button>
-        </div>
+        <Button onClick={save} loading={saving} variant="soft" className="h-9">
+          Зберегти
+        </Button>
       </div>
 
       <div className="mt-3 grid gap-2 sm:grid-cols-2">

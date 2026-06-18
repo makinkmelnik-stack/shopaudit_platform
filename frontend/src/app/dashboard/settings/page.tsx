@@ -5,6 +5,7 @@ import Link from "next/link";
 import { toast } from "sonner";
 import { apiFetch, ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import { passwordStrength } from "@/lib/utils";
 import { roleToPlanId, planHasWhiteLabel } from "@/lib/plans";
 import { Input } from "@/components/ui/Input";
 import { Button } from "@/components/ui/Button";
@@ -215,14 +216,35 @@ function PasswordForm() {
         onChange={(e) => setCurrent(e.target.value)}
         required
       />
-      <Input
-        label="Новий пароль"
-        type="password"
-        value={next}
-        onChange={(e) => setNext(e.target.value)}
-        placeholder="Мінімум 8 символів"
-        required
-      />
+      <div>
+        <Input
+          label="Новий пароль"
+          type="password"
+          value={next}
+          onChange={(e) => setNext(e.target.value)}
+          placeholder="Мінімум 8 символів"
+          required
+        />
+        {next.length > 0 && (() => {
+          const s = passwordStrength(next);
+          return (
+            <div className="mt-2">
+              <div className="flex gap-1">
+                {[1, 2, 3, 4, 5].map((n) => (
+                  <div
+                    key={n}
+                    className="h-1 flex-1 rounded-full transition-all duration-300"
+                    style={{ backgroundColor: n <= s.score ? s.color : "var(--color-line)" }}
+                  />
+                ))}
+              </div>
+              <p className="mt-1 text-xs font-semibold" style={{ color: s.color }}>
+                {s.label}
+              </p>
+            </div>
+          );
+        })()}
+      </div>
       <div className="flex items-center gap-3">
         <Button type="submit" loading={loading}>
           Змінити пароль

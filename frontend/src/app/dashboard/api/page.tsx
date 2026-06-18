@@ -10,7 +10,7 @@ import { ConfirmModal } from "@/components/ui/ConfirmModal";
 import { Input } from "@/components/ui/Input";
 import { Modal } from "@/components/ui/Modal";
 import { Upsell } from "@/components/ui/Upsell";
-import { PageLoader } from "@/components/ui/Spinner";
+import { SkeletonTableRows } from "@/components/ui/Spinner";
 import type { ApiKey } from "@/types/api";
 
 export default function ApiPage() {
@@ -51,7 +51,7 @@ export default function ApiPage() {
       {!allowed ? (
         <UpsellCard />
       ) : keys === null ? (
-        <PageLoader />
+        <SkeletonTableRows rows={3} cols={5} />
       ) : (
         <>
           <KeysTable keys={keys} onRevoke={setKeyToRevoke} />

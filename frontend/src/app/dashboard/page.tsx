@@ -91,19 +91,27 @@ export default function DashboardOverview() {
               <Link
                 key={a.id}
                 href={`/dashboard/audits/${a.id}`}
-                className="flex items-center justify-between px-5 py-3.5 transition hover:bg-surface"
+                className="group flex items-center justify-between px-5 py-3.5 transition-colors hover:bg-surface"
               >
                 <div className="min-w-0">
                   <p className="truncate text-sm font-semibold">{a.store?.name}</p>
                   <p className="truncate text-xs text-muted">{formatDate(a.createdAt)}</p>
                 </div>
-                <div className="flex items-center gap-3">
+                <div className="flex items-center gap-2">
                   {a.score != null && (
                     <span className={`text-sm font-extrabold ${scoreColor(a.score)}`}>{a.score}</span>
                   )}
                   <Badge className={STATUS_META[a.status]?.color}>
                     {STATUS_META[a.status]?.label}
                   </Badge>
+                  <svg
+                    viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"
+                    strokeLinecap="round" strokeLinejoin="round"
+                    className="h-3.5 w-3.5 flex-none text-muted opacity-0 transition-opacity duration-150 group-hover:opacity-100"
+                    aria-hidden="true"
+                  >
+                    <path d="M9 18l6-6-6-6" />
+                  </svg>
                 </div>
               </Link>
             ))}
@@ -142,9 +150,9 @@ function SeverityBar({
         <span className="text-xs font-semibold text-muted">{label}</span>
         <span className="text-lg font-extrabold">{value}</span>
       </div>
-      <div className="h-2 overflow-hidden rounded-full bg-line">
+      <div className="h-2.5 overflow-hidden rounded-full bg-line">
         <div
-          className={`h-full transition-[width] duration-700 ease-out ${cls}`}
+          className={`h-full rounded-full transition-[width] duration-700 ease-out ${cls}`}
           style={{ width: `${width}%` }}
         />
       </div>

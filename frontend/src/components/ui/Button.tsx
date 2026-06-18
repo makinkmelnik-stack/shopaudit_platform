@@ -30,7 +30,7 @@ export function Button({
       {...rest}
     >
       {loading && (
-        <span className="h-4 w-4 animate-spin rounded-full border-2 border-black/20 border-t-black/70" />
+        <span className="h-4 w-4 animate-spin rounded-full border-2 border-current/20 border-t-current/70" />
       )}
       {children}
     </button>

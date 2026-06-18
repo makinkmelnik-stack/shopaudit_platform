@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 
 const FOCUSABLE =
   'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
@@ -17,32 +17,54 @@ export function Modal({
   children: React.ReactNode;
 }) {
   const panelRef = useRef<HTMLDivElement>(null);
+  const [mounted, setMounted] = useState(false);
+  const [closing, setClosing] = useState(false);
 
-  // Escape to close
+  // Mount when opening
   useEffect(() => {
-    if (!open) return;
+    if (open) {
+      setMounted(true);
+      setClosing(false);
+    }
+  }, [open]);
+
+  // Trigger exit animation, then unmount
+  useEffect(() => {
+    if (!open && mounted) {
+      setClosing(true);
+      const t = setTimeout(() => {
+        setMounted(false);
+        setClosing(false);
+      }, 120);
+      return () => clearTimeout(t);
+    }
+  }, [open, mounted]);
+
+  // Escape to close (only when open, not during exit animation)
+  useEffect(() => {
+    if (!mounted || closing) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
       if (e.key === "Tab") trapFocus(e);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [open, onClose]);
+  }, [mounted, closing, onClose]);
 
-  // Body scroll lock
+  // Body scroll lock — hold until fully unmounted
   useEffect(() => {
-    if (!open) return;
+    if (!mounted) return;
     const prev = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => { document.body.style.overflow = prev; };
-  }, [open]);
+  }, [mounted]);
 
   // Auto-focus first focusable element
   useEffect(() => {
-    if (!open || !panelRef.current) return;
+    if (!mounted || closing || !panelRef.current) return;
     const el = panelRef.current.querySelector<HTMLElement>(FOCUSABLE);
     el?.focus();
-  }, [open]);
+  }, [mounted, closing]);
 
   function trapFocus(e: KeyboardEvent) {
     const panel = panelRef.current;
@@ -58,7 +80,7 @@ export function Modal({
     }
   }
 
-  if (!open) return null;
+  if (!mounted) return null;
 
   return (
     <div
@@ -70,7 +92,7 @@ export function Modal({
     >
       <div
         ref={panelRef}
-        className="card w-full max-w-md p-6 animate-modal-in"
+        className={`card w-full max-w-md p-6 ${closing ? "animate-modal-out" : "animate-modal-in"}`}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="mb-4 flex items-center justify-between">

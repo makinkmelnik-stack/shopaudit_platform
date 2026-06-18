@@ -14,7 +14,7 @@ import { roleToPlanId, planHasMonitoring } from "@/lib/plans";
 import { Badge } from "@/components/ui/Badge";
 import { ErrorNote } from "@/components/ui/ErrorNote";
 import { Upsell } from "@/components/ui/Upsell";
-import { PageLoader, Spinner } from "@/components/ui/Spinner";
+import { SkeletonMonitorCards, Spinner } from "@/components/ui/Spinner";
 import { EmptyState } from "@/components/ui/EmptyState";
 import type { Monitor, MonitorType, Paginated, Store } from "@/types/api";
 
@@ -50,7 +50,12 @@ export default function MonitoringPage() {
     else setLoading(false);
   }, [allowed, load]);
 
-  if (loading) return <PageLoader />;
+  if (loading) return (
+    <div className="space-y-6">
+      <div><div className="skeleton h-8 w-36 rounded" /><div className="skeleton mt-1.5 h-3 w-64 rounded" /></div>
+      <SkeletonMonitorCards count={3} />
+    </div>
+  );
 
   return (
     <div className="space-y-6">
@@ -217,7 +222,7 @@ function Toggle({
       onClick={() => onChange(!checked)}
       className={cn(
         "relative h-6 w-11 flex-none rounded-full transition disabled:opacity-50",
-        checked ? "bg-brand-600" : "bg-line"
+        checked ? "bg-brand-500" : "bg-line"
       )}
     >
       <span

@@ -21,9 +21,10 @@ import {
 } from "@/lib/utils";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
+import { ConfirmModal } from "@/components/ui/ConfirmModal";
 import { Select } from "@/components/ui/Select";
 import { Pagination } from "@/components/ui/Pagination";
-import { PageLoader, Spinner } from "@/components/ui/Spinner";
+import { PageLoader, SkeletonTableRows, Spinner } from "@/components/ui/Spinner";
 import {
   ScoreTrend,
   StatTiles,
@@ -33,7 +34,7 @@ import {
   TopPages,
 } from "@/components/report/ReportSections";
 import { buildActionPlan, buildQuickWins, buildVerdict, reportCode } from "@/lib/report";
-import type { Audit, AuditSummary, Issue, PageChange, Paginated, PsiResult } from "@/types/api";
+import type { Audit, AuditSummary, Issue, PageChange, Paginated, PsiResult, TypeSummary } from "@/types/api";
 
 // ── Severity filter options ───────────────────────────────────────────────────
 
@@ -53,8 +54,9 @@ function scoreRingBorder(score: number | null): string {
   return "border-red-500";
 }
 
-function scoreVerdict(score: number | null): { text: string; cls: string } | null {
+function scoreVerdict(score: number | null, criticalCount = 0): { text: string; cls: string } | null {
   if (score == null) return null;
+  if (criticalCount > 0) return { text: "Є критичні", cls: "text-red-500 dark:text-red-400" };
   if (score >= 80) return { text: "Добре", cls: "text-emerald-600 dark:text-emerald-400" };
   if (score >= 50) return { text: "Задовільно", cls: "text-amber-500 dark:text-amber-400" };
   return { text: "Критично", cls: "text-red-500 dark:text-red-400" };
@@ -123,7 +125,7 @@ function ScoreRingSvg({
           fill="none"
           stroke="currentColor"
           strokeWidth="8"
-          className="text-line"
+          className={inProgress ? "text-line animate-ring-pulse" : "text-line"}
         />
         {/* Fill */}
         <circle
@@ -194,14 +196,18 @@ function Section({
           )}
           {subtitle && <span className="text-xs text-muted">{subtitle}</span>}
         </div>
-        <span
-          className={`flex-none text-sm text-muted transition-transform duration-200 ${
-            open ? "rotate-180" : ""
-          }`}
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2.5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          className={`h-4 w-4 flex-none text-muted transition-transform duration-200 ${open ? "rotate-180" : ""}`}
           aria-hidden="true"
         >
-          ▾
-        </span>
+          <path d="M6 9l6 6 6-6" />
+        </svg>
       </button>
       <div
         className={`grid motion-safe:transition-[grid-template-rows] motion-safe:duration-200 motion-safe:ease-in-out ${
@@ -220,10 +226,10 @@ function Section({
 
 const SUB_NAV_ITEMS = [
   { label: "Огляд", id: "overview-section" },
-  { label: "Проблеми", id: "issues-section" },
-  { label: "Дії", id: "actions-section" },
+  { label: "Що виправити", id: "issues-section" },
+  { label: "План дій", id: "actions-section" },
   { label: "Швидкість", id: "speed-section" },
-  { label: "Поширити", id: "share-section" },
+  { label: "Поділитися", id: "share-section" },
 ] as const;
 
 function SubNav() {
@@ -279,7 +285,49 @@ function SubNav() {
   );
 }
 
-// ── Hero Verdict + Quick Wins (merged) ────────────────────────────────────────
+// ── First-visit severity legend banner (localStorage-gated) ─────────────────
+
+function SeverityLegendBanner() {
+  const [visible, setVisible] = useState<boolean>(() => {
+    if (typeof window === "undefined") return false;
+    return !localStorage.getItem("sa_report_legend_seen");
+  });
+
+  if (!visible) return null;
+
+  function dismiss() {
+    localStorage.setItem("sa_report_legend_seen", "1");
+    setVisible(false);
+  }
+
+  return (
+    <div className="flex items-start gap-3 rounded-xl border border-line bg-surface px-4 py-3">
+      <div className="grid flex-1 gap-1.5 text-xs text-muted sm:grid-cols-3">
+        <p>
+          <b className="text-red-600 dark:text-red-400">Критичні</b> — блокують продажі чи
+          індексацію, виправляти першими.
+        </p>
+        <p>
+          <b className="text-amber-600 dark:text-amber-400">Попередження</b> — недоотриманий
+          трафік і конверсія.
+        </p>
+        <p>
+          <b className="text-blue-600 dark:text-blue-400">Інформаційні</b> — точки росту, не
+          терміново.
+        </p>
+      </div>
+      <button
+        onClick={dismiss}
+        className="flex-none text-xs font-semibold text-muted hover:text-ink"
+        aria-label="Закрити підказку"
+      >
+        ✕
+      </button>
+    </div>
+  );
+}
+
+// ── Hero Verdict ──────────────────────────────────────────────────────────────
 
 function HeroVerdict({
   audit,
@@ -289,13 +337,10 @@ function HeroVerdict({
   summary: AuditSummary | null;
 }) {
   const verdictText = buildVerdict(audit, summary);
-  const sepIdx = verdictText.indexOf(". ");
-  const heroSentence = sepIdx >= 0 ? verdictText.slice(0, sepIdx + 1) : verdictText;
-  const wins = summary ? buildQuickWins(summary.byType) : [];
 
   return (
     <div className="card border-l-4 border-l-brand-600 p-5">
-      <p className="text-lg font-extrabold leading-snug">{heroSentence}</p>
+      <p className="text-base font-extrabold leading-snug">{verdictText}</p>
 
       <div className="mt-3 flex flex-wrap gap-2">
         {audit.criticalCount > 0 && (
@@ -308,39 +353,305 @@ function HeroVerdict({
             📄 {Math.round((audit.pagesWithIssues / audit.pagesTotal) * 100)}% сторінок з проблемами
           </span>
         )}
-        {summary && (
-          <ScoreTrend score={audit.score} previousScore={summary.previousScore} />
+      </div>
+    </div>
+  );
+}
+
+// ── Audit progress vs previous audit (I4) ────────────────────────────────────
+
+function AuditProgressPanel({
+  storeId,
+  currentAuditId,
+  currentByType,
+}: {
+  storeId: string;
+  currentAuditId: string;
+  currentByType: TypeSummary[];
+}) {
+  const [fixed, setFixed] = useState<TypeSummary[]>([]);
+  const [newTypes, setNewTypes] = useState<TypeSummary[]>([]);
+  const [loaded, setLoaded] = useState(false);
+
+  useEffect(() => {
+    async function load() {
+      try {
+        const auditsRes = await apiFetch<Paginated<Audit>>("/audits", {
+          params: { storeId, status: "COMPLETED", pageSize: 5 },
+        });
+
+        const sorted = [...auditsRes.data].sort(
+          (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+        );
+
+        const currIdx = sorted.findIndex((a) => a.id === currentAuditId);
+        const prevAudit = currIdx >= 0 ? sorted[currIdx + 1] : null;
+        if (!prevAudit) { setLoaded(true); return; }
+
+        const prevSummary = await apiFetch<AuditSummary>(`/audits/${prevAudit.id}/summary`);
+
+        const prevTypeSet = new Set(prevSummary.byType.map((t) => t.type));
+        const currTypeSet = new Set(currentByType.map((t) => t.type));
+
+        setFixed(prevSummary.byType.filter((t) => !currTypeSet.has(t.type)));
+        setNewTypes(currentByType.filter((t) => !prevTypeSet.has(t.type)));
+      } catch {
+        // Silently ignore — no previous audit or API unavailable
+      }
+      setLoaded(true);
+    }
+    void load();
+  }, [storeId, currentAuditId, currentByType]);
+
+  if (!loaded || (fixed.length === 0 && newTypes.length === 0)) return null;
+
+  return (
+    <div className="card p-5">
+      <h3 className="mb-3 text-base font-extrabold">Прогрес з попереднього аудиту</h3>
+      <div className={`grid gap-4 ${fixed.length > 0 && newTypes.length > 0 ? "sm:grid-cols-2" : ""}`}>
+        {fixed.length > 0 && (
+          <div>
+            <p className="mb-2 text-xs font-bold text-emerald-600 dark:text-emerald-400">
+              ✓ Виправлено типів: {fixed.length}
+            </p>
+            <ul className="space-y-1">
+              {fixed.map((t) => (
+                <li key={t.type} className="flex items-center gap-2 text-sm text-muted">
+                  <span className="flex-none text-emerald-500">✓</span>
+                  <span className="line-through">{t.label}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+        {newTypes.length > 0 && (
+          <div>
+            <p className="mb-2 text-xs font-bold text-amber-500">
+              ↑ Нових типів: {newTypes.length}
+            </p>
+            <ul className="space-y-1">
+              {newTypes.map((t) => (
+                <li key={t.type} className="flex items-center gap-2 text-sm">
+                  <span
+                    className={`h-2 w-2 flex-none rounded-full ${
+                      t.severity === "CRITICAL"
+                        ? "bg-red-500"
+                        : t.severity === "WARNING"
+                        ? "bg-amber-500"
+                        : "bg-blue-500"
+                    }`}
+                  />
+                  {t.label}
+                </li>
+              ))}
+            </ul>
+          </div>
         )}
       </div>
+    </div>
+  );
+}
 
-      {wins.length > 0 && (
-        <div className="mt-4 border-t border-line pt-4">
-          <div className="mb-2.5 flex flex-wrap items-baseline gap-2">
-            <span aria-hidden="true">⚡</span>
-            <h3 className="text-sm font-extrabold">Виправте зараз</h3>
-            <span className="text-xs text-muted">
-              {wins.length === 1
-                ? "1 дія з мінімальними зусиллями"
-                : `${wins.length} дії з мінімальними зусиллями`}
-            </span>
+// ── Revenue loss calculator (I3) ──────────────────────────────────────────────
+
+function RevenueLossCalculator({
+  criticalCount,
+  issuesCount,
+}: {
+  criticalCount: number;
+  issuesCount: number;
+}) {
+  const [open, setOpen] = useState(false);
+  const [visitors, setVisitors] = useState("");
+  const [avgOrder, setAvgOrder] = useState("");
+
+  if (criticalCount === 0 && issuesCount === 0) return null;
+
+  const v = parseInt(visitors) || 0;
+  const o = parseInt(avgOrder) || 0;
+
+  // Model: base conversion 2%; critical issues cut conv by 12% each (cap 50%);
+  // warning/info issues cut by 3% each (cap 30%). Independent probability combine.
+  const baseConv = 0.02;
+  const critLoss = Math.min(criticalCount * 0.12, 0.5);
+  const warnCount = Math.max(issuesCount - criticalCount, 0);
+  const warnLoss = Math.min(warnCount * 0.03, 0.3);
+  const totalLoss = critLoss + warnLoss - critLoss * warnLoss;
+  const monthlyLoss = Math.round(v * baseConv * totalLoss * o);
+  const critOnlyLoss = Math.round(v * baseConv * critLoss * o);
+
+  return (
+    <div className="card overflow-hidden">
+      <button
+        type="button"
+        onClick={() => setOpen((x) => !x)}
+        className="flex w-full items-center justify-between px-5 py-4 text-left"
+        aria-expanded={open}
+      >
+        <div>
+          <p className="text-sm font-extrabold">💸 Скільки проблеми коштують вам?</p>
+          <p className="mt-0.5 text-xs text-muted">Розрахунок орієнтовних втрат виручки</p>
+        </div>
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2.5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          className={`h-4 w-4 flex-none text-muted transition-transform ${open ? "rotate-180" : ""}`}
+          aria-hidden="true"
+        >
+          <path d="M6 9l6 6 6-6" />
+        </svg>
+      </button>
+
+      <div
+        className={`grid motion-safe:transition-[grid-template-rows] motion-safe:duration-200 motion-safe:ease-in-out ${
+          open ? "grid-rows-[1fr]" : "grid-rows-[0fr]"
+        }`}
+      >
+        <div className="overflow-hidden">
+          <div className="border-t border-line bg-surface px-5 py-4">
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-muted">
+                  Відвідувачів на місяць
+                </label>
+                <input
+                  type="number"
+                  value={visitors}
+                  onChange={(e) => setVisitors(e.target.value)}
+                  placeholder="напр. 5000"
+                  className="input-base h-10 w-full"
+                  min="0"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-muted">
+                  Середній чек (грн)
+                </label>
+                <input
+                  type="number"
+                  value={avgOrder}
+                  onChange={(e) => setAvgOrder(e.target.value)}
+                  placeholder="напр. 1500"
+                  className="input-base h-10 w-full"
+                  min="0"
+                />
+              </div>
+            </div>
+
+            {v > 0 && o > 0 ? (
+              <div className="mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 dark:border-red-500/30 dark:bg-red-500/10">
+                <p className="text-xs font-semibold text-muted">
+                  Орієнтовні втрати виручки через поточні проблеми
+                </p>
+                <p className="mt-1 text-2xl font-extrabold text-red-600 dark:text-red-400">
+                  ~{monthlyLoss.toLocaleString("uk-UA")} грн / місяць
+                </p>
+                <p className="mt-1 text-xs text-muted">
+                  Базова конверсія {(baseConv * 100).toFixed(0)}% · {criticalCount} крит. (−
+                  {Math.round(critLoss * 100)}%) · {warnCount} попер. (−
+                  {Math.round(warnLoss * 100)}%)
+                </p>
+                {criticalCount > 0 && (
+                  <p className="mt-2 text-xs font-bold text-emerald-600 dark:text-emerald-400">
+                    Виправте критичні першими → +{critOnlyLoss.toLocaleString("uk-UA")} грн/місяць
+                  </p>
+                )}
+              </div>
+            ) : (
+              <p className="mt-3 text-xs text-muted">
+                Вкажіть трафік і середній чек для розрахунку
+              </p>
+            )}
           </div>
-          <ol className="space-y-3">
-            {wins.map((w, i) => (
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ── Action plan card with quick-wins + full plan + copy-as-tasks (P6, I5) ────
+
+function ActionPlanCard({ byType }: { byType: TypeSummary[] }) {
+  const [copied, setCopied] = useState(false);
+  const allItems = buildActionPlan(byType, byType.length);
+  const quickWins = allItems.filter((a) => a.effort === "низькі");
+  const rest = allItems.filter((a) => a.effort !== "низькі").slice(0, 4);
+
+  function copyAsTasks() {
+    const lines = allItems
+      .slice(0, 8)
+      .map((a) => `- [ ] ${a.action}${a.timeEstimate ? ` (${a.timeEstimate})` : ""} #${a.impact === "дуже високий" ? "critical" : a.impact === "високий" ? "warning" : "info"}`);
+    navigator.clipboard.writeText(lines.join("\n")).catch(() => undefined);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  }
+
+  return (
+    <div id="actions-section" className="card scroll-mt-16 p-5">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+        <h3 className="text-lg font-extrabold">Пріоритетний план дій</h3>
+        <button
+          onClick={copyAsTasks}
+          className="rounded-lg bg-surface px-2.5 py-1.5 text-xs font-semibold text-muted hover:text-ink"
+          title="Скопіювати як задачі (Notion / GitHub)"
+        >
+          {copied ? "✓ Скопійовано" : "📋 Задачі"}
+        </button>
+      </div>
+
+      {quickWins.length > 0 && (
+        <>
+          <p className="mb-2 flex items-center gap-1.5 text-xs font-extrabold text-brand-600">
+            <span aria-hidden="true">⚡</span> Швидкі перемоги — мінімум зусиль
+          </p>
+          <ol className="mb-5 space-y-3">
+            {quickWins.map((a, i) => (
               <li key={i} className="flex gap-3">
-                <span
-                  className="mt-0.5 grid h-6 w-6 flex-none place-items-center rounded-full bg-brand-500 text-xs font-extrabold text-on-lime"
-                  aria-hidden="true"
-                >
+                <span className="grid h-6 w-6 flex-none place-items-center rounded-full bg-brand-500 text-xs font-extrabold text-on-lime">
                   {i + 1}
                 </span>
                 <div className="min-w-0">
-                  <p className="text-sm font-bold">{w.action}</p>
-                  <p className="mt-0.5 text-xs leading-relaxed text-muted">{w.advice}</p>
+                  <p className="text-sm font-bold">{a.action}</p>
+                  <p className="mt-0.5 text-xs text-muted">{a.advice}</p>
+                  <p className="mt-1 text-xs font-semibold text-muted">
+                    {a.timeEstimate && <><b className="text-ink">{a.timeEstimate}</b>{" · "}</>}
+                    Вплив: <b className="text-brand-600">{a.impact}</b>
+                  </p>
                 </div>
               </li>
             ))}
           </ol>
-        </div>
+        </>
+      )}
+
+      {rest.length > 0 && (
+        <>
+          {quickWins.length > 0 && (
+            <p className="mb-2 text-xs font-extrabold text-muted">🎯 Більші кроки</p>
+          )}
+          <ol className="space-y-4">
+            {rest.map((a, i) => (
+              <li key={i} className="flex gap-3">
+                <span className="grid h-7 w-7 flex-none place-items-center rounded-full bg-surface border border-line text-sm font-extrabold text-ink">
+                  {quickWins.length + i + 1}
+                </span>
+                <div className="min-w-0">
+                  <p className="text-sm font-bold">{a.action}</p>
+                  <p className="mt-0.5 text-sm text-muted">{a.advice}</p>
+                  <p className="mt-1 text-xs font-semibold text-muted">
+                    {a.timeEstimate && <><b className="text-ink">{a.timeEstimate}</b>{" · "}</>}
+                    Зусилля: <b className="text-ink">{a.effort}</b> · Вплив:{" "}
+                    <b className="text-brand-600">{a.impact}</b>
+                  </p>
+                </div>
+              </li>
+            ))}
+          </ol>
+        </>
       )}
     </div>
   );
@@ -415,14 +726,14 @@ export default function AuditDetailPage() {
       setDisplayScore(score);
       return;
     }
-    const steps = 30;
-    const interval = 700 / steps;
+    const steps = 45;
+    const ease = (t: number) => 1 - Math.pow(1 - t, 3);
     let step = 0;
     const timer = setInterval(() => {
       step++;
-      setDisplayScore(Math.min(Math.round((score / steps) * step), score));
+      setDisplayScore(Math.round(score * ease(Math.min(step / steps, 1))));
       if (step >= steps) clearInterval(timer);
-    }, interval);
+    }, 800 / steps);
     return () => clearInterval(timer);
   }, [audit?.score, audit?.status]);
 
@@ -494,9 +805,10 @@ export default function AuditDetailPage() {
                 {audit.criticalCount > 0 ? (
                   <a
                     href="#issues-section"
-                    className="btn-primary inline-flex h-10 items-center gap-1.5 rounded-xl px-4 text-sm font-bold"
+                    className="btn-primary inline-flex h-10 animate-cta-appear items-center gap-1.5 rounded-xl px-4 text-sm font-bold"
                   >
-                    🔴 Критичні ({audit.criticalCount})
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-3.5 w-3.5 flex-none" aria-hidden="true"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0zM12 9v4M12 17h.01"/></svg>
+                    Критичні ({audit.criticalCount})
                   </a>
                 ) : audit.issuesCount > 0 ? (
                   <a
@@ -510,18 +822,20 @@ export default function AuditDetailPage() {
                     href="/dashboard/stores"
                     className="btn-primary inline-flex h-10 items-center gap-1.5 rounded-xl px-4 text-sm font-bold"
                   >
-                    🔄 Новий аудит
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-3.5 w-3.5 flex-none" aria-hidden="true"><path d="M1 4v6h6M23 20v-6h-6"/><path d="M20.49 9A9 9 0 005.64 5.64L1 10M23 14l-4.64 4.36A9 9 0 013.51 15"/></svg>
+                    Новий аудит
                   </Link>
                 )}
                 {/* PDF → secondary */}
                 <Button
                   variant="soft"
-                  className="h-10"
+                  className="h-10 gap-1.5"
                   onClick={downloadPdf}
                   loading={pdfBusy}
                   aria-label="Завантажити звіт PDF"
                 >
-                  ⤓ PDF
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-3.5 w-3.5 flex-none" aria-hidden="true"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
+                  PDF
                 </Button>
               </div>
             )}
@@ -541,13 +855,12 @@ export default function AuditDetailPage() {
               />
               {!inProgress && (
                 <>
-                  <p className="text-xs font-semibold text-muted">Стан каталогу</p>
-                  {scoreVerdict(audit.score) && (
-                    <p className={`text-xs font-extrabold ${scoreVerdict(audit.score)!.cls}`}>
-                      {scoreVerdict(audit.score)!.text}
+                  <p className="text-xs font-semibold text-muted">SEO-здоров'я</p>
+                  {scoreVerdict(audit.score, audit.criticalCount) && (
+                    <p className={`text-xs font-extrabold ${scoreVerdict(audit.score, audit.criticalCount)!.cls}`}>
+                      {scoreVerdict(audit.score, audit.criticalCount)!.text}
                     </p>
                   )}
-                  <p className="text-center text-xs text-muted opacity-60">0–49 · 50–79 · 80+</p>
                 </>
               )}
             </div>
@@ -567,7 +880,7 @@ export default function AuditDetailPage() {
         )}
 
         {!inProgress && audit.status === "COMPLETED" && (
-          <div className="mt-5">
+          <div className="mt-5 border-t border-line pt-5">
             <StatTiles
               pagesTotal={audit.pagesTotal}
               pagesWithIssues={audit.pagesWithIssues}
@@ -590,6 +903,19 @@ export default function AuditDetailPage() {
                     }}
                   />
                 </div>
+                {resolvedCount >= 3 && (
+                  <div className="mt-3 flex items-center justify-between rounded-xl border border-brand-500/30 bg-brand-50 px-3 py-2 dark:bg-brand-500/10">
+                    <p className="text-xs font-semibold text-brand-700 dark:text-brand-400">
+                      Виправили {resolvedCount} проблем — запустіть аудит, щоб побачити прогрес
+                    </p>
+                    <Link
+                      href="/dashboard/stores"
+                      className="ml-3 flex-none text-xs font-bold text-brand-600 hover:underline"
+                    >
+                      Аудит →
+                    </Link>
+                  </div>
+                )}
               </div>
             )}
           </div>
@@ -604,9 +930,26 @@ export default function AuditDetailPage() {
         )}
       </div>
 
-      {/* ── Hero: verdict + fact chips + quick wins ── */}
+      {/* ── Hero: verdict + fact chips ── */}
       {!inProgress && audit.status === "COMPLETED" && (
         <HeroVerdict audit={audit} summary={summary} />
+      )}
+
+      {/* ── Progress vs previous audit (I4) ── */}
+      {!inProgress && audit.status === "COMPLETED" && summary && (
+        <AuditProgressPanel
+          storeId={audit.storeId}
+          currentAuditId={audit.id}
+          currentByType={summary.byType}
+        />
+      )}
+
+      {/* ── Revenue loss calculator (I3) ── */}
+      {!inProgress && audit.status === "COMPLETED" && (
+        <RevenueLossCalculator
+          criticalCount={audit.criticalCount}
+          issuesCount={audit.issuesCount}
+        />
       )}
 
       {inProgress ? (
@@ -629,32 +972,9 @@ export default function AuditDetailPage() {
               </div>
             )}
 
-            {/* ── How to read the report (collapsed by default) ── */}
-            <Section title="Як читати звіт" defaultOpen={false}>
-              <div className="px-5 py-4">
-                <div className="grid gap-2 text-xs text-muted sm:grid-cols-3">
-                  <p>
-                    <b className="text-red-600 dark:text-red-400">Критичні</b> — блокують продажі
-                    чи індексацію, виправляти першими.
-                  </p>
-                  <p>
-                    <b className="text-amber-600 dark:text-amber-400">Попередження</b> —
-                    недоотриманий трафік і конверсія.
-                  </p>
-                  <p>
-                    <b className="text-blue-600 dark:text-blue-400">Інформаційні</b> — точки
-                    росту, не терміново.
-                  </p>
-                </div>
-                <p className="mt-2 text-xs text-muted">
-                  Здоров'я каталогу — зважена оцінка 0–100 (критичні проблеми важать більше за
-                  інформаційні). Динаміка рахується відносно попереднього аудиту.
-                </p>
-              </div>
-            </Section>
-
             {/* ── Severity accordions ── */}
-            <div id="issues-section" className="scroll-mt-16">
+            <div id="issues-section" className="scroll-mt-16 space-y-3">
+            <SeverityLegendBanner />
             {summary &&
               SEVERITY_SECTIONS.map((sec) => {
                 const items = summary.byType.filter(
@@ -671,13 +991,18 @@ export default function AuditDetailPage() {
                     defaultOpen={sec.severity === "CRITICAL"}
                   >
                     <div className="px-5 pt-4">
-                      {items.map((t) => (
-                        <TypeRow
+                      {items.map((t, idx) => (
+                        <div
                           key={t.type}
-                          item={t}
-                          pagesTotal={audit.pagesTotal}
-                          dot={sec.dot}
-                        />
+                          className="motion-safe:animate-fadeUp"
+                          style={{ animationDelay: `${idx * 40}ms`, animationFillMode: "both" }}
+                        >
+                          <TypeRow
+                            item={t}
+                            pagesTotal={audit.pagesTotal}
+                            dot={sec.dot}
+                          />
+                        </div>
                       ))}
                     </div>
                   </Section>
@@ -688,32 +1013,7 @@ export default function AuditDetailPage() {
 
             {/* ── Action plan — always visible */}
             {summary && summary.byType.length > 0 && (
-              <div id="actions-section" className="card scroll-mt-16 p-5">
-                <h3 className="mb-4 text-lg font-extrabold">Пріоритетний план дій</h3>
-                <ol className="space-y-4">
-                  {buildActionPlan(summary.byType).map((a, i) => (
-                    <li key={i} className="flex gap-3">
-                      <span className="grid h-7 w-7 flex-none place-items-center rounded-full bg-brand-500 text-sm font-extrabold text-on-lime">
-                        {i + 1}
-                      </span>
-                      <div className="min-w-0">
-                        <p className="text-sm font-bold">{a.action}</p>
-                        <p className="mt-0.5 text-sm text-muted">{a.advice}</p>
-                        <p className="mt-1 text-xs font-semibold text-muted">
-                          {a.timeEstimate && (
-                            <>
-                              <b className="text-ink">{a.timeEstimate}</b>
-                              {" · "}
-                            </>
-                          )}
-                          Зусилля: <b className="text-ink">{a.effort}</b> · Вплив:{" "}
-                          <b className="text-brand-600">{a.impact}</b>
-                        </p>
-                      </div>
-                    </li>
-                  ))}
-                </ol>
-              </div>
+              <ActionPlanCard byType={summary.byType} />
             )}
 
             {/* ── Detailed analysis ── always visible */}
@@ -730,14 +1030,21 @@ export default function AuditDetailPage() {
               </div>
             )}
 
-            {/* ── All issues accordion ── */}
-            <Section title="Знайдені проблеми" count={audit.issuesCount} defaultOpen>
+            {/* ── Competitor benchmark upsell ── */}
+            <CompetitorBenchmarkTeaser />
+
+            {/* ── All issues table ── */}
+            <Section
+              title="Таблиця проблем"
+              subtitle="деталі для розробника чи виконавця"
+              count={audit.issuesCount}
+              defaultOpen
+            >
               <IssuesPanel
                 auditId={audit.id}
                 onUpdate={() => setProgressKey((k) => k + 1)}
               />
             </Section>
-            <ReAuditCta />
 
             {/* ── PageSpeed — always visible */}
             <div id="speed-section" className="scroll-mt-16">
@@ -761,23 +1068,35 @@ export default function AuditDetailPage() {
         )
       )}
 
-      {/* Mobile sticky bottom bar */}
+      {/* Mobile sticky bottom bar — contextual by critical count (P8) */}
       {audit.status === "COMPLETED" && (
         <div className="fixed inset-x-0 bottom-0 z-40 flex items-center gap-2 border-t border-line bg-card/95 px-4 py-2.5 backdrop-blur-sm lg:hidden">
           <Button
             onClick={downloadPdf}
             loading={pdfBusy}
             variant="soft"
-            className="h-11 flex-1 text-sm"
+            className="h-11 flex-none gap-1.5 px-4 text-sm"
           >
-            ⤓ Скачати PDF
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-3.5 w-3.5 flex-none" aria-hidden="true"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
+            PDF
           </Button>
-          <Link
-            href="/dashboard/stores"
-            className="flex h-11 flex-1 items-center justify-center rounded-xl border border-line bg-surface text-sm font-bold text-ink"
-          >
-            🔄 Новий аудит
-          </Link>
+          {audit.criticalCount > 0 ? (
+            <a
+              href="#issues-section"
+              className="btn-primary flex h-11 flex-1 items-center justify-center gap-1.5 rounded-xl text-sm font-bold"
+            >
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-3.5 w-3.5 flex-none" aria-hidden="true"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0zM12 9v4M12 17h.01"/></svg>
+              Критичні ({audit.criticalCount})
+            </a>
+          ) : (
+            <Link
+              href="/dashboard/stores"
+              className="flex h-11 flex-1 items-center justify-center gap-1.5 rounded-xl border border-line bg-surface text-sm font-bold text-ink"
+            >
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-3.5 w-3.5 flex-none" aria-hidden="true"><path d="M1 4v6h6M23 20v-6h-6"/><path d="M20.49 9A9 9 0 005.64 5.64L1 10M23 14l-4.64 4.36A9 9 0 013.51 15"/></svg>
+              Новий аудит
+            </Link>
+          )}
         </div>
       )}
       </div>
@@ -834,14 +1153,40 @@ function ScoreHistorySparkline({
     linePath +
     ` L${rx(pts.length - 1).toFixed(1)},${H} L${rx(0).toFixed(1)},${H} Z`;
 
+  const first = pts[0];
+  const last = pts[pts.length - 1];
+  const delta = last.score - first.score;
+
   return (
     <div className="mt-4 border-t border-line pt-4">
-      <p className="mb-2 text-xs font-semibold text-muted">Динаміка оцінки</p>
+      <div className="mb-2 flex items-center justify-between">
+        <p className="text-xs font-semibold text-muted">Динаміка оцінки</p>
+        <span className="text-xs font-semibold text-muted">
+          {first.score} →{" "}
+          <span
+            className={
+              delta > 0
+                ? "font-extrabold text-emerald-600 dark:text-emerald-400"
+                : delta < 0
+                ? "font-extrabold text-red-500"
+                : "text-ink"
+            }
+          >
+            {last.score}
+          </span>
+          {delta !== 0 && (
+            <span className={delta > 0 ? "text-emerald-600 dark:text-emerald-400" : "text-red-500"}>
+              {" "}({delta > 0 ? "+" : ""}{delta})
+            </span>
+          )}
+        </span>
+      </div>
       <svg
         viewBox={`0 0 ${W} ${H}`}
         className="w-full"
         style={{ height: 44 }}
-        aria-hidden="true"
+        role="img"
+        aria-label={`Динаміка оцінки: від ${first.score} до ${last.score}`}
       >
         <path d={areaPath} fill="#CBFF47" fillOpacity="0.08" stroke="none" />
         <path
@@ -860,7 +1205,9 @@ function ScoreHistorySparkline({
               cy={ry(p.score).toFixed(1)}
               r={4}
               fill="#CBFF47"
-            />
+            >
+              <title>Поточний аудит: {p.score}/100</title>
+            </circle>
           ) : (
             <circle
               key={p.id}
@@ -868,7 +1215,9 @@ function ScoreHistorySparkline({
               cy={ry(p.score).toFixed(1)}
               r={2.5}
               fill="#858580"
-            />
+            >
+              <title>Аудит #{i + 1}: {p.score}/100</title>
+            </circle>
           )
         )}
       </svg>
@@ -917,6 +1266,7 @@ function ShareDeliveryPanel({
   const [shareBusy, setShareBusy] = useState(false);
   const [copied, setCopied] = useState(false);
   const [shareError, setShareError] = useState<string | null>(null);
+  const [revokeOpen, setRevokeOpen] = useState(false);
 
   // Telegram state
   const [contact, setContact] = useState("");
@@ -946,9 +1296,8 @@ function ShareDeliveryPanel({
     }
   }
 
-  async function revokeShare() {
-    if (!confirm("Відкликати публічне посилання? Воно перестане відкриватися."))
-      return;
+  async function doRevoke() {
+    setRevokeOpen(false);
     setShareBusy(true);
     try {
       await apiFetch(`/branding/share/${auditId}`, { method: "DELETE" });
@@ -988,6 +1337,7 @@ function ShareDeliveryPanel({
   }
 
   return (
+    <>
     <div className="card p-5">
       <h3 className="mb-3 text-lg font-extrabold">Поділитися звітом</h3>
 
@@ -1104,7 +1454,7 @@ function ShareDeliveryPanel({
                   Відкрити →
                 </a>
                 <button
-                  onClick={revokeShare}
+                  onClick={() => setRevokeOpen(true)}
                   disabled={shareBusy}
                   className="text-xs font-semibold text-red-500 hover:underline disabled:opacity-50"
                 >
@@ -1119,6 +1469,16 @@ function ShareDeliveryPanel({
         </div>
       )}
     </div>
+    <ConfirmModal
+      open={revokeOpen}
+      title="Відкликати посилання"
+      message="Відкликати публічне посилання? Клієнт більше не зможе його відкрити."
+      confirmLabel="Відкликати"
+      dangerous
+      onClose={() => setRevokeOpen(false)}
+      onConfirm={() => { void doRevoke(); }}
+    />
+    </>
   );
 }
 
@@ -1155,9 +1515,9 @@ function SidebarChangesPanel({
             <DiffIcon className="h-4 w-4" />
             <span className="text-sm font-semibold">Детекція змін</span>
           </div>
-          <span className="text-xs text-muted" aria-label="Недоступно">
-            🔒
-          </span>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4 text-muted" aria-label="Недоступно">
+            <rect x="5" y="11" width="14" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+          </svg>
         </div>
         <p className="mt-1 text-xs text-muted">Між аудитами — у тарифі Standard</p>
         <Link
@@ -1192,8 +1552,8 @@ function SidebarChangesPanel({
         <Badge className="bg-brand-50 text-brand-600">{changesCount}</Badge>
       </div>
       {fetching || !changes ? (
-        <div className="py-6">
-          <PageLoader />
+        <div className="px-5 py-4">
+          <SkeletonTableRows rows={3} cols={3} />
         </div>
       ) : (
         <ul className="divide-y divide-line">
@@ -1290,6 +1650,14 @@ function PageSpeedSection({ url }: { url?: string }) {
   const [result, setResult] = useState<PsiResult | null>(null);
   const [fetching, setFetching] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // Auto-run on mount for users with the feature (P9)
+  useEffect(() => {
+    if (hasFeature && url) {
+      void run();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   async function run() {
     if (!url) return;
@@ -1483,10 +1851,7 @@ function Cwv({
   status?: "good" | "warn" | "poor";
 }) {
   return (
-    <div
-      className="rounded-xl border border-line bg-surface px-3 py-2.5"
-      title={hint}
-    >
+    <div className="rounded-xl border border-line bg-surface px-3 py-2.5">
       <p className="text-xs font-semibold text-muted">{label}</p>
       <p
         className={`text-sm font-extrabold ${
@@ -1495,6 +1860,9 @@ function Cwv({
       >
         {value}
       </p>
+      {hint && (
+        <p className="mt-0.5 text-[10px] leading-tight text-muted">{hint}</p>
+      )}
     </div>
   );
 }
@@ -1671,8 +2039,8 @@ function IssuesPanel({ auditId, onUpdate }: { auditId: string; onUpdate?: () => 
       )}
 
       {fetching ? (
-        <div className="py-10">
-          <PageLoader />
+        <div className="px-5 py-4">
+          <SkeletonTableRows rows={4} cols={3} />
         </div>
       ) : !data || data.data.length === 0 ? (
         <p className="px-5 py-10 text-center text-sm text-muted">
@@ -1718,8 +2086,8 @@ function IssuesPanel({ auditId, onUpdate }: { auditId: string; onUpdate?: () => 
                       </code>
                     )}
                     {issue.status !== "OPEN" && (
-                      <span className="text-xs text-muted">
-                        {issue.status === "FIXED" ? "✅ виправлено" : "🚫 ігнор"}
+                      <span className={`text-xs font-semibold ${issue.status === "FIXED" ? "text-emerald-600 dark:text-emerald-400" : "text-muted"}`}>
+                        {issue.status === "FIXED" ? "✓ виправлено" : "✕ ігнор"}
                       </span>
                     )}
                   </div>
@@ -1736,11 +2104,11 @@ function IssuesPanel({ auditId, onUpdate }: { auditId: string; onUpdate?: () => 
                         issue.status === "FIXED" ? "OPEN" : "FIXED"
                       )
                     }
-                    className="min-h-[32px] min-w-[32px] rounded-lg px-2 text-xs font-semibold text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-500/15"
+                    className="grid min-h-[32px] min-w-[32px] place-items-center rounded-lg text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-500/15"
                     title="Виправлено"
                     aria-label="Позначити виправленим"
                   >
-                    ✓
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4" aria-hidden="true"><path d="M5 12.5l4.2 4.2L19 7"/></svg>
                   </button>
                   <button
                     onClick={() =>
@@ -1749,11 +2117,11 @@ function IssuesPanel({ auditId, onUpdate }: { auditId: string; onUpdate?: () => 
                         issue.status === "IGNORED" ? "OPEN" : "IGNORED"
                       )
                     }
-                    className="min-h-[32px] min-w-[32px] rounded-lg px-2 text-xs font-semibold text-muted hover:bg-surface"
+                    className="grid min-h-[32px] min-w-[32px] place-items-center rounded-lg text-muted hover:bg-surface"
                     title="Ігнорувати"
                     aria-label="Ігнорувати проблему"
                   >
-                    🚫
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M4.9 4.9l14.2 14.2"/></svg>
                   </button>
                 </div>
               </li>

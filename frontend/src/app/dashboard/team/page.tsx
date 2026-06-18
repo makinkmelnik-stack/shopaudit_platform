@@ -16,7 +16,7 @@ import { ConfirmModal } from "@/components/ui/ConfirmModal";
 import { Input } from "@/components/ui/Input";
 import { Select } from "@/components/ui/Select";
 import { Upsell } from "@/components/ui/Upsell";
-import { PageLoader } from "@/components/ui/Spinner";
+import { SkeletonTableRows } from "@/components/ui/Spinner";
 import type { TeamMember, TeamMembership, TeamRole } from "@/types/api";
 
 const ROLE_OPTIONS = [
@@ -159,7 +159,7 @@ function MyTeamSection() {
           </form>
 
           {members === null ? (
-            <PageLoader />
+            <SkeletonTableRows rows={3} cols={4} />
           ) : members.length === 0 ? (
             <div className="card p-5 text-sm text-muted">
               Учасників ще немає. Запросіть колег — вони отримають доступ до ваших магазинів

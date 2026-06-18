@@ -40,10 +40,11 @@ export default function DashboardLayout({
             {workspace && (
               <Link
                 href="/dashboard/team"
-                className="ml-3 rounded-full bg-brand-50 px-2.5 py-1 text-xs font-bold text-brand-600"
+                className="ml-3 inline-flex items-center gap-1.5 rounded-full bg-brand-50 px-2.5 py-1 text-xs font-bold text-brand-600"
                 title="Ви працюєте в чужому робочому просторі"
               >
-                👥 {workspace.ownerName}
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-3.5 w-3.5" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                {workspace.ownerName}
               </Link>
             )}
           </span>

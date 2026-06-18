@@ -48,12 +48,28 @@ const config: Config = {
           "0%": { opacity: "0", transform: "scale(0.95)" },
           "100%": { opacity: "1", transform: "scale(1)" },
         },
+        modalOut: {
+          "0%": { opacity: "1", transform: "scale(1)" },
+          "100%": { opacity: "0", transform: "scale(0.97)" },
+        },
+        ctaAppear: {
+          "0%": { boxShadow: "0 0 0 0 rgba(203,255,71,0.6)" },
+          "60%": { boxShadow: "0 0 0 12px rgba(203,255,71,0)" },
+          "100%": { boxShadow: "none" },
+        },
+        ringPulse: {
+          "0%, 100%": { opacity: "0.3" },
+          "50%": { opacity: "0.85" },
+        },
       },
       animation: {
         fadeUp: "fadeUp .6s cubic-bezier(.2,.7,.3,1) both",
         blink: "blink 1s steps(2,start) infinite",
         "resolve-flash": "resolveFlash .5s ease-out forwards",
         "modal-in": "modalIn 0.15s cubic-bezier(0.16,1,0.3,1)",
+        "modal-out": "modalOut 0.12s ease-in forwards",
+        "cta-appear": "ctaAppear 0.6s ease-out 0.4s both",
+        "ring-pulse": "ringPulse 2s ease-in-out infinite",
       },
     },
   },
